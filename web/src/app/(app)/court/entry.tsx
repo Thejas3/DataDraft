@@ -45,7 +45,10 @@ function Entry() {
 
   return (
     <>
-      <h2 style={{ marginBottom: 24 }}>Trade Court</h2>
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 24 }}>
+        <h2 style={{ margin: 0 }}>Trade Court</h2>
+        <Link className="btn btn-secondary" href="/court/ideas">Find trades for me</Link>
+      </div>
       <div className="entry">
         <Side title="You give" team={mine} picked={give} onPick={setGive} />
         <section className="side" aria-labelledby="get-h">

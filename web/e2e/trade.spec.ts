@@ -70,4 +70,15 @@ test("paste a trade, get a ruling with cited arguments, share the card", async (
   await expect(page.getByRole("img", { name: "Verdict: Reject" })).toBeVisible();
   await page.goto("/court/receipts");
   await page.screenshot({ path: info.outputPath("receipts.png"), fullPage: true });
+
+  // Trade finder (§8): ideas help both lineups, and one opens as a full ruling.
+  await page.goto("/court");
+  await page.getByRole("link", { name: "Find trades for me" }).click();
+  await expect(page.getByRole("heading", { name: "Trade ideas" })).toBeVisible();
+  const idea = page.getByRole("list", { name: "Trade ideas" }).getByRole("listitem").first();
+  await expect(idea).toContainText("Send");
+  await page.screenshot({ path: info.outputPath("ideas.png"), fullPage: true });
+  await idea.getByRole("button", { name: "Rule on this" }).click();
+  await expect(page).toHaveURL(/\/court\/r\//);
+  await expect(page.getByRole("img", { name: /Verdict: (Accept|Toss-up|Counter)/ })).toBeVisible();
 });
