@@ -53,9 +53,14 @@ odds keep the old rosters until the trade would clear.
 finished game day gets a hindsight-best lineup from that day's box scores, starting
 from the day the trade would have cleared.
 
-Not yet for NBA: category leagues
-(those are refused rather than valued wrongly). NBA needs no daily build; snapshots
-come straight from Sleeper and reload offline like NFL ones.
+NBA needs no daily build; snapshots come straight from Sleeper and reload offline like
+NFL ones.
+
+Category leagues (head-to-head 8-cat, 9-cat and the like) are out of scope for now.
+Sleeper basketball appears to be points-only: its scoring settings are point values per
+stat, and no category format could be found in its API or help pages. A league with no
+point values is refused ("NBA category leagues aren't supported yet") rather than valued
+wrongly. If Sleeper adds categories, building them needs a real league's settings first.
 
 ## Storage: files or Postgres
 
