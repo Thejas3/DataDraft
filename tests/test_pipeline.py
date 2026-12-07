@@ -62,6 +62,14 @@ class FakeSleeper(SleeperClient):
             "/v1/players/nfl": players,
             f"/schedule/nfl/regular/{raw['season']}": raw["schedule"],
         }
+        # A round-robin schedule for the rest of the regular season, so odds can run.
+        ids = sorted(int(r["roster_id"]) for r in raw["rosters"])
+        for w in range(raw["current_week"], int(league["settings"].get("playoff_week_start") or 15)):
+            rot = ids[:1] + ids[1:][(w % (len(ids) - 1)):] + ids[1:][:(w % (len(ids) - 1))]
+            pairs = [(rot[i], rot[-1 - i]) for i in range(len(ids) // 2)]
+            self.routes[f"/v1/league/fixture/matchups/{w}"] = [
+                {"roster_id": rid, "matchup_id": m, "starters": []}
+                for m, pair in enumerate(pairs, 1) for rid in pair]
         self.projections_by_week = raw["projections"]
         self.down = False
 

@@ -24,7 +24,7 @@ import sys
 
 from . import db
 
-from .engine import BAND, copy_dm, evaluate, grade_ledger, player_name
+from .engine import BAND, copy_dm, evaluate, grade_ledger, player_name, remaining_matchups
 from .ingest import FetchError, PayloadStore, SleeperClient, data_dir
 from .snapshot import NoBuild, build_snapshot
 
@@ -246,13 +246,6 @@ def render_finds(result) -> str:
     for n in result.notes:
         out.append(f"\n> {n}")
     return "\n".join(out) + "\n"
-
-
-def remaining_matchups(client, snap) -> dict:
-    """{week: Sleeper matchups} for the rest of the regular season, for odds actions."""
-    start = int(snap.settings.get("playoff_week_start") or 15)
-    return {w: client.matchups(snap.league.get("league_id"), w).data or []
-            for w in range(snap.current_week, start)}
 
 
 def _pct(x: float) -> str:

@@ -222,6 +222,22 @@ def test_trade_ideas_help_both_lineups_and_open_as_rulings(world):
         .status_code == 401
 
 
+def test_playoff_odds_for_the_league_and_a_ruling(world):
+    t = logged_in(world)
+    out = t.get("/api/leagues/fixture/odds").json()
+    assert out["playoff_teams"] == 6 and out["weeks"] == list(range(8, 15))
+    assert len(out["teams"]) == 12 and abs(sum(x["playoff"] for x in out["teams"]) - 6) < 1e-3
+    assert out["teams"][0]["playoff"] >= out["teams"][-1]["playoff"]
+    r = t.post("/api/leagues/fixture/rulings", json=trade_body(world["raw"])).json()
+    odds = t.post(f"/api/rulings/{r['slug']}/odds").json()
+    me, them = odds["sides"]
+    assert (me["side"], them["side"]) == ("me", "them")
+    assert me["before"]["playoff"] == next(x["playoff"] for x in out["teams"]
+                                           if x["roster_id"] == me["before"]["roster_id"])
+    assert abs(me["change"] - (me["after"]["playoff"] - me["before"]["playoff"])) < 1e-3
+    assert app_client(world).post(f"/api/rulings/{r['slug']}/odds").status_code == 401
+
+
 def test_caveats_follow_the_fixed_severity_order():
     from types import SimpleNamespace
 

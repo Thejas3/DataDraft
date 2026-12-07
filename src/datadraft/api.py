@@ -30,7 +30,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import db
-from .engine import BAND, copy_dm, evaluate, grade_ledger, grade_min_weeks, player_name, player_profile, positions
+from .engine import BAND, copy_dm, evaluate, grade_ledger, grade_min_weeks, remaining_matchups, player_name, player_profile, positions
 from .ingest import FetchError, SleeperClient
 from .snapshot import NoBuild, build_snapshot, load_snapshot
 
@@ -389,6 +389,50 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
                           for i in f.picks],
                 "notes": res.notes,
                 "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of}}
+
+    def _team_odds(snap, t) -> dict:
+        return {"roster_id": t.roster_id, "team": team_name(snap, t.roster_id),
+                "wins": t.wins, "mean_wins": round(t.mean_wins, 2),
+                "playoff": round(t.playoff, 4), "top_seed": t.seeds[0] if t.seeds else 0.0}
+
+    @app.get("/api/leagues/{league_id}/odds")
+    def get_odds(league_id: str = Depends(league)):
+        """Playoff odds for every team over the real remaining matchups."""
+        c = client()
+        snap = build_snapshot(c, league_id)
+        res = evaluate({"type": "odds", "schedule": remaining_matchups(c, snap)},
+                       snap.snapshot_id, snapshot=snap)
+        if res.error:
+            return {"error": res.error, "teams": []}
+        o = res.odds
+        return {"weeks": list(o.weeks), "sims": o.sims, "playoff_teams": o.playoff_teams,
+                "teams": sorted((_team_odds(snap, t) for t in o.teams.values()),
+                                key=lambda t: (-t["playoff"], -t["mean_wins"], t["roster_id"])),
+                "notes": o.notes + res.notes,
+                "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of}}
+
+    @app.post("/api/rulings/{slug}/odds")
+    def ruling_odds(slug: str, _: None = Depends(authed)):
+        """Playoff odds without and with a saved ruling's trade, on its pinned snapshot."""
+        league_id, snapshot_id, action, body, _, _ = _ruling_row(slug)
+        if not body.get("trade"):
+            return {"error": "No trade to simulate."}
+        snap = load_snapshot(snapshot_id)
+        res = evaluate({**action, "type": "trade-odds",
+                        "schedule": remaining_matchups(client(), snap)},
+                       snapshot_id, snapshot=snap)
+        to = res.trade_odds
+        if res.error or to is None:
+            return {"error": res.error or res.ruling.reason or "No trade to simulate."}
+        if not to.before.weeks:
+            return {"error": "No regular-season weeks left to simulate."}
+        return {"weeks": list(to.before.weeks), "sims": to.before.sims,
+                "playoff_teams": to.before.playoff_teams,
+                "sides": [{"side": side, "before": _team_odds(snap, to.before.teams[rid]),
+                           "after": _team_odds(snap, to.after.teams[rid]),
+                           "change": round(to.change(rid), 4)}
+                          for side, rid in (("me", to.me), ("them", to.them))],
+                "notes": to.before.notes}
 
     @app.get("/api/leagues/{league_id}/startsit")
     def get_startsit(roster_id: int, league_id: str = Depends(league)):

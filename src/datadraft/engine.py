@@ -31,7 +31,8 @@ from .projections import Availability, GuardError, guard, positions, project
 from .snapshot import Snapshot, load_snapshot
 
 __all__ = ["evaluate", "Result", "BAND", "player_name", "positions", "player_profile",
-           "copy_dm", "clear_caches", "grade_ledger", "grade_min_weeks"]
+           "copy_dm", "clear_caches", "grade_ledger", "grade_min_weeks",
+           "remaining_matchups"]
 
 LEAGUE_TYPES = {0: "redraft", 1: "keeper", 2: "dynasty"}
 PICK_OR_FAAB = re.compile(r"\b(pick|round|rd|1st|2nd|3rd|faab)\b|\$", re.I)
@@ -217,6 +218,13 @@ def _finds(snap: Snapshot, matrix: dict, rid: int) -> finder.Finds:
             while len(_FINDS) > FINDS_CACHE:
                 _FINDS.popitem(last=False)
     return out
+
+
+def remaining_matchups(client, snap: Snapshot) -> dict:
+    """{week: Sleeper matchups} for the rest of the regular season, for odds actions."""
+    start = int(snap.settings.get("playoff_week_start") or 15)
+    return {w: client.matchups(snap.league.get("league_id"), w).data or []
+            for w in range(snap.current_week, start)}
 
 
 _ODDS: "OrderedDict[tuple, object]" = OrderedDict()
