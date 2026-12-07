@@ -7,6 +7,9 @@ the engine imports the other modules. Actions:
   {"type": "startsit", "roster_id": N, "live": <current-week matchup>, "live_as_of": ISO,
    "now": epoch seconds}
   {"type": "finder", "roster_id": N}   (trade ideas, §8)
+  {"type": "odds", "schedule": {week: Sleeper matchups}}   (playoff odds, every team)
+  {"type": "trade-odds", "give": [...], "get": [...], "schedule": {...}}
+      (the trade's ruling, unfrozen and without the court, plus odds before and after)
 Only trades are frozen in the ledger; start/sit reads live fields and is never ledgered."""
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from . import court, finder, grade, ledger
+from . import court, finder, grade, ledger, odds
 from .decide import BAND, Ruling, StartSit, Waivers, rule, start_sit, waivers
 from .delta import Evaluator, Invalid, horizon, parse_trade, player_name, trade_from_ids
 from .lineup import unsupported_slots
@@ -45,6 +48,8 @@ class Result:
     waivers: Waivers | None = None
     startsit: StartSit | None = None
     finds: finder.Finds | None = None
+    odds: odds.Odds | None = None
+    trade_odds: odds.TradeOdds | None = None
     notes: list = field(default_factory=list)  # waiver / start-sit notices
     evidence: list = field(default_factory=list)  # court bundle: [{id, label, value}]
 
@@ -111,6 +116,7 @@ def clear_caches() -> None:
     with _LOCK:
         _MATRICES.clear()
         _FINDS.clear()
+        _ODDS.clear()
     snapshot.clear_caches()
 
 
@@ -213,6 +219,57 @@ def _finds(snap: Snapshot, matrix: dict, rid: int) -> finder.Finds:
     return out
 
 
+_ODDS: "OrderedDict[tuple, object]" = OrderedDict()
+ODDS_CACHE = 32
+
+
+def _schedule(action: dict) -> dict:
+    return odds.schedule_from_matchups(action.get("schedule") or {})
+
+
+def _sched_key(action: dict) -> str:
+    blob = json.dumps(_schedule(action), sort_keys=True, default=list)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+def _active_all(snap: Snapshot) -> dict:
+    from .delta import active
+
+    return {int(r["roster_id"]): active(snap, int(r["roster_id"])) for r in snap.rosters}
+
+
+def _cached(key: tuple, snap: Snapshot, make):
+    """Simulations are seeded by the snapshot, so a result is reusable for it."""
+    if not snap.build_id:
+        return make()
+    with _LOCK:
+        if key in _ODDS:
+            _ODDS.move_to_end(key)
+            return _ODDS[key]
+    out = make()
+    with _LOCK:
+        _ODDS[key] = out
+        while len(_ODDS) > ODDS_CACHE:
+            _ODDS.popitem(last=False)
+    return out
+
+
+def _odds(action: dict, snap: Snapshot) -> Result:
+    reason = _unsupported(snap, "")
+    if reason:
+        return Result(Ruling("UNSUPPORTED", reason), snap, error=reason)
+    if snap.current_week >= int(snap.settings.get("playoff_week_start") or 15):
+        return Result(Ruling("INVALID"), snap, error="the regular season is over")
+    matrix, fallback, error = _matrix(snap, snap.current_week)
+    if error:
+        return Result(Ruling("INVALID"), snap, matrix, error=error)
+    res = Result(Ruling("INVALID"), snap, matrix)
+    res.odds = _cached(("odds", snap.snapshot_id, _sched_key(action)), snap,
+                       lambda: odds.simulate(snap, matrix, _schedule(action), _active_all(snap)))
+    res.notes = ([fallback] if fallback else []) + list(snap.warnings)
+    return res
+
+
 def _roster_action(action: dict, snap: Snapshot) -> Result:
     reason = _unsupported(snap, "")
     if reason:
@@ -247,9 +304,22 @@ def evaluate(action: dict, snapshot_id: str, *, snapshot: Snapshot | None = None
              band: float = BAND, use_court: bool = True, court_client=None,
              freeze: bool = True, court_budget_usd: float | None = None) -> Result:
     kind = action.get("type")
-    if kind not in ("trade", "waiver", "startsit", "finder"):
+    if kind not in ("trade", "waiver", "startsit", "finder", "odds", "trade-odds"):
         raise ValueError(f"unsupported action {kind!r}")
     snap = snapshot if snapshot is not None else load_snapshot(snapshot_id)
+    if kind == "odds":
+        return _odds(action, snap)
+    if kind == "trade-odds":
+        plain = {k: v for k, v in action.items() if k != "schedule"} | {"type": "trade"}
+        res = evaluate(plain, snapshot_id, snapshot=snap, band=band, use_court=False,
+                       freeze=False)
+        if res.ruling.delta is not None:
+            res.trade_odds = _cached(
+                ("trade-odds", snap.snapshot_id, _sched_key(action), tuple(res.ruling.delta.trade.give),
+                 tuple(res.ruling.delta.trade.get)), snap,
+                lambda: odds.with_trade(snap, res.matrix, _schedule(action), _active_all(snap),
+                                        res.ruling.delta))
+        return res
     if kind != "trade":
         return _roster_action(action, snap)
     text = action.get("text", "")

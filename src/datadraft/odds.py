@@ -1,0 +1,198 @@
+"""Monte Carlo playoff odds (phase 2): the rest of the regular season over the league's
+real remaining matchups, and the same simulation with a trade applied.
+
+Each simulated week, every player's score is drawn around his projection (a gamma
+distribution with a per-position coefficient of variation), and every player can miss
+the week at a per-position base rate on top of the availability rules already in his
+projection (§5). Managers set lineups from projections, then swap in the best bench
+player for anyone who turns out absent, so depth now has value: this is the §7
+depth-as-insurance fix. Standings rank by wins, then points for; the top
+`playoff_teams` make it.
+
+Random numbers belong to (snapshot, week, player), not to a team, so the with- and
+without-trade runs see identical player outcomes and their difference is precise.
+
+SPREAD and ABSENCE are priors, stated here, to be calibrated against graded results
+the way the verdict band is (grade.py).
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .lineup import Candidate, optimal, starting_slots
+from .projections import cell, positions
+
+SIMS = 2000
+SPREAD = {"QB": 0.40, "RB": 0.55, "WR": 0.60, "TE": 0.65, "K": 0.45, "DEF": 0.60}
+ABSENCE = {"QB": 0.03, "RB": 0.06, "WR": 0.05, "TE": 0.05, "K": 0.01, "DEF": 0.0}
+DEFAULT_SPREAD, DEFAULT_ABSENCE = 0.60, 0.05
+
+
+@dataclass
+class TeamOdds:
+    roster_id: int
+    wins: float  # current
+    playoff: float  # probability, 0-1
+    mean_wins: float  # projected final wins
+    seeds: list  # probability of finishing 1st, 2nd, ... (len = number of teams)
+
+
+@dataclass
+class Odds:
+    weeks: tuple  # simulated regular-season weeks
+    sims: int
+    playoff_teams: int
+    teams: dict  # roster_id -> TeamOdds
+    notes: list = field(default_factory=list)
+
+
+@dataclass
+class TradeOdds:
+    before: Odds
+    after: Odds
+    me: int
+    them: int
+
+    def change(self, rid: int) -> float:
+        return self.after.teams[rid].playoff - self.before.teams[rid].playoff
+
+
+def schedule_from_matchups(by_week: dict) -> dict:
+    """{week: Sleeper matchups list} -> {week: [(roster_a, roster_b), ...]}."""
+    out = {}
+    for week, rows in by_week.items():
+        games: dict = {}
+        for r in rows or []:
+            if r.get("matchup_id") is not None:
+                games.setdefault(r["matchup_id"], []).append(int(r["roster_id"]))
+        out[int(week)] = sorted(tuple(sorted(g)) for g in games.values() if len(g) == 2)
+    return out
+
+
+def standings(snap) -> dict:
+    """{roster_id: (wins, points for)} from Sleeper's roster settings; ties count half."""
+    out = {}
+    for r in snap.rosters:
+        s = r.get("settings") or {}
+        pf = float(s.get("fpts") or 0) + float(s.get("fpts_decimal") or 0) / 100
+        out[int(r["roster_id"])] = (float(s.get("wins") or 0) + 0.5 * float(s.get("ties") or 0), pf)
+    return out
+
+
+def _pos(snap, pid: str) -> str:
+    ps = sorted(positions(snap.players, pid))
+    return ps[0] if ps else "?"
+
+
+def _stream(seed: str, week: int, pid: str) -> np.random.Generator:
+    digest = hashlib.sha256(f"{seed}|{week}|{pid}".encode()).digest()
+    return np.random.default_rng(int.from_bytes(digest[:8], "little"))
+
+
+class Draws:
+    """Per (week, player): N drawn scores and an absence mask, made on first use."""
+
+    def __init__(self, snap, matrix: dict, seed: str, sims: int):
+        self.snap, self.matrix, self.seed, self.n = snap, matrix, seed, sims
+        self._cache: dict = {}
+
+    def get(self, week: int, pid: str) -> tuple[np.ndarray, np.ndarray]:
+        key = (week, pid)
+        if key not in self._cache:
+            mu = cell(self.matrix, week, pid).points
+            rng = _stream(self.seed, week, pid)
+            pos = _pos(self.snap, pid)
+            if mu > 0:
+                cv = SPREAD.get(pos, DEFAULT_SPREAD)
+                k = 1 / cv ** 2
+                pts = rng.gamma(k, mu / k, self.n)
+            else:
+                pts = np.zeros(self.n)
+            absent = rng.random(self.n) < ABSENCE.get(pos, DEFAULT_ABSENCE)
+            self._cache[key] = (pts, absent)
+        return self._cache[key]
+
+
+def team_scores(snap, matrix: dict, draws: Draws, players: list, week: int,
+                slots: list) -> np.ndarray:
+    """N simulated lineup scores for one roster-week. The lineup is set from projections
+    with absent players unavailable; each distinct absence pattern is solved once."""
+    players = sorted(players)
+    if not players:
+        return np.zeros(draws.n)
+    proj = [cell(matrix, week, p).points for p in players]
+    pts = np.stack([draws.get(week, p)[0] for p in players], axis=1)  # N x P
+    out = np.stack([draws.get(week, p)[1] for p in players], axis=1)
+    patterns, which = np.unique(out, axis=0, return_inverse=True)
+    chosen = np.zeros((len(patterns), len(players)))
+    for i, pat in enumerate(patterns):
+        cands = [Candidate(p, positions(snap.players, p), 0.0 if gone else proj[j])
+                 for j, (p, gone) in enumerate(zip(players, pat))]
+        _, lineup = optimal(cands, slots)
+        for j, p in enumerate(players):
+            chosen[i, j] = 1.0 if p in lineup else 0.0
+    return (pts * chosen[which.ravel()] * ~out).sum(axis=1)
+
+
+def simulate(snap, matrix: dict, schedule: dict, rosters: dict, *, sims: int = SIMS,
+             seed: str | None = None, draws: Draws | None = None) -> Odds:
+    """rosters: {roster_id: active player ids}. schedule: {week: [(a, b), ...]}."""
+    playoff_start = int(snap.settings.get("playoff_week_start") or 15)
+    teams = int(snap.settings.get("playoff_teams") or 0)
+    from .delta import week_over  # local: delta imports projections, same as here
+
+    first = snap.current_week + (1 if week_over(snap) else 0)
+    weeks = tuple(w for w in range(first, playoff_start) if schedule.get(w))
+    notes = []
+    missing = [w for w in range(first, playoff_start) if not schedule.get(w)]
+    if missing:
+        notes.append(f"No matchups from Sleeper for week(s) {', '.join(map(str, missing))}; "
+                     "those weeks are left out.")
+    if not week_over(snap) and first in weeks:
+        notes.append(f"Week {first} is simulated in full, ignoring points already scored.")
+    draws = draws or Draws(snap, matrix, seed or snap.snapshot_id, sims)
+    n = draws.n
+    rids = sorted(rosters)
+    base = standings(snap)
+    wins = {r: np.full(n, base.get(r, (0.0, 0.0))[0]) for r in rids}
+    pf = {r: np.full(n, base.get(r, (0.0, 0.0))[1]) for r in rids}
+    slots = starting_slots(snap.roster_positions)
+    for w in weeks:
+        scores = {r: team_scores(snap, matrix, draws, list(rosters[r]), w, slots) for r in rids}
+        for a, b in schedule[w]:
+            if a not in scores or b not in scores:
+                continue
+            sa, sb = scores[a], scores[b]
+            wins[a] += (sa > sb) + 0.5 * (sa == sb)
+            wins[b] += (sb > sa) + 0.5 * (sa == sb)
+        for r in rids:
+            pf[r] += scores[r]
+    # Rank each simulation by wins, then points for (points for < 100k, so this is exact).
+    key = np.stack([wins[r] * 1e5 + pf[r] for r in rids], axis=1)  # N x T
+    order = np.argsort(-key, axis=1, kind="stable")
+    rank = np.empty_like(order)
+    rank[np.arange(n)[:, None], order] = np.arange(len(rids))
+    out = {}
+    for i, r in enumerate(rids):
+        seeds = np.bincount(rank[:, i], minlength=len(rids)) / n
+        out[r] = TeamOdds(r, base.get(r, (0.0, 0.0))[0],
+                          float((rank[:, i] < teams).mean()) if teams else 0.0,
+                          float(wins[r].mean()), [round(float(s), 4) for s in seeds])
+    return Odds(weeks, n, teams, out, notes)
+
+
+def with_trade(snap, matrix: dict, schedule: dict, rosters: dict, delta, *,
+               sims: int = SIMS) -> TradeOdds:
+    """Odds without and with a trade (a delta.TradeDelta), on shared random draws.
+    Forced drops come from the canonical §3 search the ruling used."""
+    t = delta.trade
+    after = dict(rosters)
+    after[t.me] = (set(rosters[t.me]) - set(t.give) | set(t.get)) - set(delta.me.forced_drops)
+    after[t.them] = (set(rosters[t.them]) - set(t.get) | set(t.give)) - set(delta.them.forced_drops)
+    draws = Draws(snap, matrix, snap.snapshot_id, sims)
+    return TradeOdds(simulate(snap, matrix, schedule, rosters, draws=draws),
+                     simulate(snap, matrix, schedule, after, draws=draws), t.me, t.them)

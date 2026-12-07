@@ -248,6 +248,71 @@ def render_finds(result) -> str:
     return "\n".join(out) + "\n"
 
 
+def remaining_matchups(client, snap) -> dict:
+    """{week: Sleeper matchups} for the rest of the regular season, for odds actions."""
+    start = int(snap.settings.get("playoff_week_start") or 15)
+    return {w: client.matchups(snap.league.get("league_id"), w).data or []
+            for w in range(snap.current_week, start)}
+
+
+def _pct(x: float) -> str:
+    return f"{x:.0%}" if 0.005 <= x <= 0.995 or x in (0, 1) else ("<1%" if x < 0.5 else ">99%")
+
+
+def render_odds(result) -> str:
+    snap, o = result.snapshot, result.odds
+    if result.error:
+        return f"# Playoff odds: unavailable\n\n{result.error}\n"
+    out = [f"# Playoff odds\n",
+           f"{o.sims:,} simulated seasons over weeks {o.weeks[0]}-{o.weeks[-1]} · top "
+           f"{o.playoff_teams} make the playoffs · projections as of {snap.build_as_of}\n",
+           "| Team | Wins now | Projected wins | Playoffs | Top seed |", "|---|---:|---:|---:|---:|"]
+    for t in sorted(o.teams.values(), key=lambda t: (-t.playoff, -t.mean_wins, t.roster_id)):
+        out.append(f"| {team_name(snap, t.roster_id)} | {t.wins:g} | {t.mean_wins:.1f} | "
+                   f"**{_pct(t.playoff)}** | {_pct(t.seeds[0])} |")
+    for n in o.notes + result.notes:
+        out.append(f"\n> {n}")
+    return "\n".join(out) + "\n"
+
+
+def render_trade_odds(result) -> str:
+    snap, to = result.snapshot, result.trade_odds
+    if to is None:
+        return render(result)
+    out = [f"# Playoff odds with {result.ruling.verdict.lower()} trade\n",
+           "| Team | Without | With | Change |", "|---|---:|---:|---:|"]
+    for rid in (to.me, to.them):
+        b, a = to.before.teams[rid].playoff, to.after.teams[rid].playoff
+        out.append(f"| {team_name(snap, rid)} | {_pct(b)} | **{_pct(a)}** | "
+                   f"{(a - b) * 100:+.0f} pts |")
+    out.append(f"\nSame {to.before.sims:,} simulated seasons both ways; injuries are drawn "
+               "at position base rates, so bench depth counts.")
+    for n in to.before.notes:
+        out.append(f"\n> {n}")
+    return "\n".join(out) + "\n"
+
+
+def cmd_odds(args) -> int:
+    client = make_client()
+    try:
+        snap = build_snapshot(client, args.league_id)
+        sched = remaining_matchups(client, snap)
+    except FetchError as e:
+        print(f"Can't reach Sleeper right now: {e}. Try again shortly.", file=sys.stderr)
+        return 2
+    except NoBuild as e:
+        print(f"No projections to work from: {e}.", file=sys.stderr)
+        return 2
+    if args.trade:
+        result = evaluate({"type": "trade-odds", "text": args.trade, "schedule": sched},
+                          snap.snapshot_id, snapshot=snap)
+        print(render_trade_odds(result))
+    else:
+        result = evaluate({"type": "odds", "schedule": sched}, snap.snapshot_id, snapshot=snap)
+        print(render_odds(result))
+    return 3 if result.error else 0
+
+
 def cmd_find(args) -> int:
     return _roster_cmd(args, "finder")
 
@@ -462,6 +527,10 @@ def main(argv=None) -> int:
     cp.add_argument("league_id")
     cp.add_argument("--weeks", default="6-8", help="finished weeks, e.g. 6-8")
     cp.set_defaults(func=cmd_compare)
+    od = sub.add_parser("odds", help="playoff odds, or how a trade changes them")
+    od.add_argument("league_id")
+    od.add_argument("--trade", help="'A, B for C': odds without and with this trade")
+    od.set_defaults(func=cmd_odds)
     gr = sub.add_parser("grade", help="grade frozen rulings against actual results")
     gr.add_argument("--league", help="only this league id")
     gr.set_defaults(func=cmd_grade)
