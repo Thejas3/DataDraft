@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .lineup import Candidate, optimal, starting_slots
+from .lineup import NESTED_ORDER, SLOT_ELIGIBILITY, Candidate, optimal, starting_slots
 from .projections import cell, positions
 
 SIMS = 2000
@@ -120,22 +120,46 @@ class Draws:
 def team_scores(snap, matrix: dict, draws: Draws, players: list, week: int,
                 slots: list) -> np.ndarray:
     """N simulated lineup scores for one roster-week. The lineup is set from projections
-    with absent players unavailable; each distinct absence pattern is solved once."""
+    with absent players unavailable (the manager knows who is out before kickoff)."""
     players = sorted(players)
     if not players:
         return np.zeros(draws.n)
-    proj = [cell(matrix, week, p).points for p in players]
+    proj = np.array([cell(matrix, week, p).points for p in players])
     pts = np.stack([draws.get(week, p)[0] for p in players], axis=1)  # N x P
     out = np.stack([draws.get(week, p)[1] for p in players], axis=1)
+    pos = [positions(snap.players, p) for p in players]
+    if all(s in NESTED_ORDER for s in slots) and all(len(x) == 1 for x in pos):
+        return _nested_scores(proj, pts, out, pos, slots)
+    # Other layouts: solve each distinct absence pattern exactly, once.
     patterns, which = np.unique(out, axis=0, return_inverse=True)
     chosen = np.zeros((len(patterns), len(players)))
     for i, pat in enumerate(patterns):
-        cands = [Candidate(p, positions(snap.players, p), 0.0 if gone else proj[j])
+        cands = [Candidate(p, pos[j], 0.0 if gone else float(proj[j]))
                  for j, (p, gone) in enumerate(zip(players, pat))]
         _, lineup = optimal(cands, slots)
         for j, p in enumerate(players):
             chosen[i, j] = 1.0 if p in lineup else 0.0
     return (pts * chosen[which.ravel()] * ~out).sum(axis=1)
+
+
+def _nested_scores(proj, pts, out, pos, slots) -> np.ndarray:
+    """lineup.optimal's nested greedy, vectorized over simulations: each slot, in nested
+    order, takes the highest-projected eligible player who is present and unused."""
+    n, p = pts.shape
+    order = np.argsort(-proj, kind="stable")  # projection order, ties by player id
+    proj, pts, out = proj[order], pts[:, order], out[:, order]
+    pos = [pos[i] for i in order]
+    used = np.zeros((n, p), dtype=bool)
+    total = np.zeros(n)
+    rows = np.arange(n)
+    for slot in sorted(slots, key=NESTED_ORDER.index):
+        elig = np.array([bool(x & SLOT_ELIGIBILITY[slot]) for x in pos])
+        free = elig & (proj > 0) & ~out & ~used  # N x P
+        has = free.any(axis=1)
+        pick = free.argmax(axis=1)  # first free column = best projection
+        used[rows[has], pick[has]] = True
+        total += np.where(has, pts[rows, pick], 0.0)
+    return total
 
 
 def simulate(snap, matrix: dict, schedule: dict, rosters: dict, *, sims: int = SIMS,

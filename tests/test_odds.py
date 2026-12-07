@@ -117,3 +117,26 @@ def test_renders():
                     "schedule": SCHEDULE}, snap.snapshot_id, snapshot=snap)
     t = render_trade_odds(res)
     assert "| Team 1 |" in t and "| Team 2 |" in t and "Same 2,000 simulated seasons" in t
+
+
+def test_vectorized_lineups_match_the_exact_solver():
+    snap = league()
+    m = project(snap)
+    slots = starting_slots(snap.roster_positions)
+    roster = STRONG + ["RB3", "WR4", "TE2"]
+    saved = dict(odds.ABSENCE)
+    try:
+        odds.ABSENCE.update({k: 0.3 for k in odds.ABSENCE})  # many absences
+        draws = odds.Draws(snap, m, "seed", 300)
+        fast = odds.team_scores(snap, m, draws, roster, 9, slots)
+    finally:
+        odds.ABSENCE.update(saved)
+    from datadraft.lineup import Candidate, optimal
+    from datadraft.projections import cell, positions
+    for i in range(300):
+        cands = [Candidate(p, positions(snap.players, p),
+                           0.0 if draws.get(9, p)[1][i] else cell(m, 9, p).points)
+                 for p in sorted(roster)]
+        _, lineup = optimal(cands, slots)
+        exact = sum(draws.get(9, p)[0][i] for p in lineup if not draws.get(9, p)[1][i])
+        assert abs(fast[i] - exact) < 1e-9
