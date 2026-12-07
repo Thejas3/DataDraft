@@ -1,6 +1,7 @@
 # Daily build, ~1 h after nflverse's 07:00 UTC refresh. GitHub cron can run late; that's
 # fine at this cadence, and anything over 30 h old shows a stale notice.
-# Needs repo secrets DATABASE_URL (Neon) and DATADRAFT_LEAGUES (comma-separated ids).
+# Needs repo secrets DATABASE_URL (Neon) and DATADRAFT_LEAGUES (comma-separated ids);
+# without DATABASE_URL it skips.
 name: daily-build
 on:
   schedule: [{cron: "0 8 * * *"}]
@@ -8,12 +9,23 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATADRAFT_LEAGUES: ${{ secrets.DATADRAFT_LEAGUES }}
     steps:
+      # Until the database is set up (docs/deploy.md step 3), skip instead of failing
+      # every morning.
+      - name: Skip without a database
+        id: db
+        run: |
+          echo "present=${{ env.DATABASE_URL != '' }}" >> "$GITHUB_OUTPUT"
+          [ -n "$DATABASE_URL" ] || echo "::notice::DATABASE_URL isn't set; skipping the daily build."
       - uses: actions/checkout@v4
+        if: steps.db.outputs.present == 'true'
       - uses: actions/setup-python@v5
+        if: steps.db.outputs.present == 'true'
         with: {python-version: "3.13"}
       - run: pip install -e .
+        if: steps.db.outputs.present == 'true'
       - run: datadraft pipeline
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATADRAFT_LEAGUES: ${{ secrets.DATADRAFT_LEAGUES }}
+        if: steps.db.outputs.present == 'true'
