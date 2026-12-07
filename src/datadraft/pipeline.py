@@ -28,6 +28,10 @@ KEEP_PLAYER = ("first_name", "last_name", "full_name", "position", "fantasy_posi
                "years_exp", "age", "number")
 
 
+class NothingToBuild(Exception):
+    """Every configured league is NBA: nothing for the daily build to do."""
+
+
 class BuildError(Exception):
     """The build was not published; the previous one stays current."""
 
@@ -65,7 +69,11 @@ def run_daily(c, client: SleeperClient, league_ids: list[str], *, nflverse=load_
         league, rosters = client.league(lid), client.rosters(lid)
         if not league.data or not rosters.data:
             raise BuildError(f"Sleeper has no league {lid} (or it has no rosters)")
+        if (league.data.get("sport") or "nfl") != "nfl":
+            continue  # NBA snapshots come straight from Sleeper; the build is NFL only
         leagues[lid] = (league, rosters)
+    if not leagues:
+        raise NothingToBuild("no NFL leagues configured; NBA leagues need no daily build")
 
     players = client.players()
     schedule = client.schedule(season)

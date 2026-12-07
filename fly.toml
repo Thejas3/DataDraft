@@ -1,0 +1,33 @@
+# DataDraft API on Fly.io. `fly launch --no-deploy --copy-config` picks this up; change
+# `app` to the name you chose. Secrets are set with `fly secrets set` (docs/deploy.md).
+app = "datadraft-api"
+primary_region = "iad"  # near Neon's us-east-1 and Sleeper
+
+[build]
+
+[deploy]
+  # Creates or updates the tables before each new version starts serving.
+  release_command = "datadraft db init"
+
+[env]
+  DATADRAFT_COOKIE_SECURE = "1"
+  DATADRAFT_PROXY_HOPS = "2"  # Vercel's rewrite, then Fly's proxy
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Always on: Discord gives the bot 3 s to answer, too little for a cold start.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"  # playoff-odds simulations and the players dump need headroom

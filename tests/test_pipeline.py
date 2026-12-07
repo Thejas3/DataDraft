@@ -249,3 +249,15 @@ def test_status_since_marks_the_first_day_of_the_current_status(pg, recorded_raw
     assert status_since(pg, {pid: "IR"}) == {pid: "2026-10-30"}
     snap = build_snapshot(client, "fixture")
     assert snap.players[pid]["status_since"] == "2026-10-30"
+
+
+def test_nba_leagues_are_left_out_of_the_daily_build(pg, recorded_raw):
+    from datadraft.pipeline import NothingToBuild
+
+    nba = copy.deepcopy(recorded_raw)
+    nba["league"] = dict(nba["league"], sport="nba")
+    client = FakeSleeper(db.PgPayloadStore(pg), nba, Clock())
+    with pytest.raises(NothingToBuild):
+        run_daily(pg, client, ["fixture"], nflverse=fake_nflverse, history=fake_history,
+                  now=Clock())
+    assert pg.execute("select count(*) from builds").fetchone()[0] == 0

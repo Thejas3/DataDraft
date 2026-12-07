@@ -128,6 +128,11 @@ Run the tests with `.venv/bin/pytest`. The Postgres tests need the compose datab
 
 Data: nflverse (CC BY 4.0), Sleeper.
 
+## Deploying
+
+Web app on Vercel, API on Fly.io, Postgres on Neon, the daily build on GitHub Actions:
+step by step in [docs/deploy.md](docs/deploy.md).
+
 ## Discord bot
 
 Slash commands in your league's server: `/trade A, B for C`, `/odds`, `/ideas team:<you>`

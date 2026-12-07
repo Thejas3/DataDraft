@@ -111,7 +111,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </header>
-      {status?.stale && (
+      {status?.stale && league?.sport !== "nba" && ( /* NBA reads Sleeper live, no daily build */
         <div className="banner" role="status">
           <div className="wrap">Projections last updated {when(status.as_of)}.</div>
         </div>

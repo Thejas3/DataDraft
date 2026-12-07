@@ -1,0 +1,12 @@
+.git
+.venv
+web
+tests
+evals
+docs
+**/__pycache__
+.pytest_cache
+.hypothesis
+.gstack
+*.egg-info
+.env*

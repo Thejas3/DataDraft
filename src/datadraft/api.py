@@ -38,6 +38,9 @@ from .snapshot import NoBuild, build_snapshot, load_snapshot
 COOKIE = "dd_session"
 ATTRIBUTION = "Data: nflverse (CC BY 4.0), Sleeper"
 LOGIN_FAILS, LOGIN_WINDOW_S = 10, 15 * 60
+# Across every address: bounds guessing even if a caller forges X-Forwarded-For by
+# reaching the API directly. Signed-in sessions are unaffected while it's tripped.
+LOGIN_FAILS_ALL = 100
 STALE_H = 30
 
 
@@ -53,6 +56,9 @@ class Settings:
     discord_public_key: str = ""  # empty: the Discord endpoint is off
     discord_league: str = ""
     public_url: str = ""  # where /c/<slug> cards are served, for links in Discord
+    # Proxies in front of the API that append to X-Forwarded-For (Vercel + Fly: 2).
+    # 0 trusts nothing and uses the socket peer. Too high lets callers forge their IP.
+    proxy_hops: int = 0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -68,7 +74,8 @@ class Settings:
                    cookie_secure=os.environ.get("DATADRAFT_COOKIE_SECURE") == "1",
                    discord_public_key=os.environ.get("DISCORD_PUBLIC_KEY", ""),
                    discord_league=os.environ.get("DISCORD_LEAGUE", ""),
-                   public_url=os.environ.get("DATADRAFT_PUBLIC_URL", "").rstrip("/"))
+                   public_url=os.environ.get("DATADRAFT_PUBLIC_URL", "").rstrip("/"),
+                   proxy_hops=int(os.environ.get("DATADRAFT_PROXY_HOPS", "0")))
 
 
 class Login(BaseModel):
@@ -217,14 +224,25 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
         db.conn().execute("insert into api_events (kind, key, at, cost_usd) values "
                           "(%s, %s, to_timestamp(%s), %s)", (kind, key, now(), cost))
 
+    @app.get("/healthz")
+    def healthz():
+        """Fly's health check: the process is up and Postgres answers. No auth, no data."""
+        try:
+            db.conn().execute("select 1")
+        except Exception:  # noqa: BLE001 - any database failure is "unhealthy"
+            raise HTTPException(503, "database unavailable") from None
+        return {"ok": True}
+
     @app.post("/api/session", status_code=204)
     def login(body: Login, request: Request, response: Response):
-        ip = request.client.host if request.client else "?"
+        ip = client_ip(request, settings.proxy_hops)
         fails, _ = events("login_fail", ip, now() - LOGIN_WINDOW_S)
-        if fails >= LOGIN_FAILS:
+        everyone, _ = events("login_fail_all", "*", now() - LOGIN_WINDOW_S)
+        if fails >= LOGIN_FAILS or everyone >= LOGIN_FAILS_ALL:
             raise HTTPException(429, "Too many tries. Wait a few minutes.")
         if not hmac.compare_digest(body.passphrase.encode(), settings.passphrase.encode()):
             record("login_fail", ip)
+            record("login_fail_all", "*")
             raise HTTPException(401, "That's not it.")
         expiry = int(now()) + settings.session_days * 86400
         response.set_cookie(COOKIE, sign(expiry), max_age=settings.session_days * 86400,
@@ -557,6 +575,18 @@ def _json(x) -> str:
     import json
 
     return json.dumps(x)
+
+
+def client_ip(request: Request, hops: int) -> str:
+    """The caller's address for login lockouts. Each trusted proxy appends the address it
+    received the request from, so the client is `hops` entries from the right of
+    X-Forwarded-For. Anything further left was written by the caller and is ignored."""
+    peer = request.client.host if request.client else "?"
+    if hops <= 0:
+        return peer
+    chain = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",")
+             if x.strip()]
+    return chain[-hops] if len(chain) >= hops else peer
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:

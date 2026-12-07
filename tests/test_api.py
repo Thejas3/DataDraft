@@ -84,6 +84,38 @@ def test_repeated_wrong_passphrases_are_throttled(world):
     assert t.post("/api/session", json={"passphrase": PASS}).status_code == 429
 
 
+def test_lockouts_follow_the_client_behind_trusted_proxies(world):
+    t = app_client(world, proxy_hops=2)  # Vercel, then Fly, each append an address
+
+    def login(client_ip, passphrase="nope", forged=""):
+        chain = ", ".join(x for x in (forged, client_ip, "76.76.21.1") if x)
+        return t.post("/api/session", json={"passphrase": passphrase},
+                      headers={"X-Forwarded-For": chain})
+
+    for _ in range(10):
+        login("203.0.113.5")
+    assert login("203.0.113.5", PASS).status_code == 429
+    assert login("198.51.100.7", PASS).status_code == 204  # someone else is fine
+    # A caller-written entry to the left of the trusted ones changes nothing.
+    assert login("203.0.113.5", PASS, forged="10.9.9.9").status_code == 429
+
+
+def test_failed_logins_have_a_global_ceiling(world, monkeypatch):
+    from datadraft import api
+
+    monkeypatch.setattr(api, "LOGIN_FAILS_ALL", 5)
+    t = app_client(world, proxy_hops=1)
+    for i in range(5):  # five different (possibly forged) addresses
+        t.post("/api/session", json={"passphrase": "nope"},
+               headers={"X-Forwarded-For": f"10.0.0.{i}"})
+    assert t.post("/api/session", json={"passphrase": PASS},
+                  headers={"X-Forwarded-For": "10.0.0.99"}).status_code == 429
+
+
+def test_health_check_needs_no_session(world):
+    assert app_client(world).get("/healthz").json() == {"ok": True}
+
+
 def test_leagues_off_the_allowlist_are_hidden(world):
     t = logged_in(world)
     assert t.get("/api/leagues/123456").status_code == 404

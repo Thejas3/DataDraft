@@ -16,6 +16,13 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: lint-imports  # D7: CLI/API only touch datadraft.engine
       - run: pytest -q
+  docker:  # the API image Fly deploys: it builds, and the CLI inside it runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t datadraft-api .
+      - run: docker run --rm datadraft-api datadraft --help
+      - run: docker run --rm datadraft-api python -c "import datadraft.court as c; assert c.SYSTEM"
   web:
     runs-on: ubuntu-latest
     defaults: {run: {working-directory: web}}

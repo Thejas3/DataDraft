@@ -378,7 +378,7 @@ def cmd_db(args) -> int:
 
 
 def cmd_pipeline(args) -> int:
-    from .pipeline import BuildError, run_daily
+    from .pipeline import BuildError, NothingToBuild, run_daily
 
     if not _need_db():
         return 1
@@ -386,6 +386,9 @@ def cmd_pipeline(args) -> int:
     db.init()
     try:
         rep = run_daily(db.conn(), make_client(), leagues)
+    except NothingToBuild as e:
+        print(f"Nothing to build: {e}.")
+        return 0
     except (BuildError, FetchError) as e:
         print(f"Build not published, the previous one stays current: {e}", file=sys.stderr)
         return 2
