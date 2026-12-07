@@ -49,7 +49,11 @@ players miss single games at a base rate, and each day's lineup is set from whoe
 plays. The current week starts from the points Sleeper has already counted. Trade
 odds keep the old rosters until the trade would clear.
 
-Not yet for NBA: grading, and category leagues
+`datadraft grade` and the receipts page grade NBA rulings the way they were made: each
+finished game day gets a hindsight-best lineup from that day's box scores, starting
+from the day the trade would have cleared.
+
+Not yet for NBA: category leagues
 (those are refused rather than valued wrongly). NBA needs no daily build; snapshots
 come straight from Sleeper and reload offline like NFL ones.
 

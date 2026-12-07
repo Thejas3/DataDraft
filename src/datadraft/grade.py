@@ -11,6 +11,10 @@ Grades, once at least MIN_WEEKS weeks are complete:
   COUNTER graded like ACCEPT on the counteroffer's rosters;
   TOSS-UP reported as its realized delta only, never in accuracy.
 
+NBA rulings are graded the way they were made: each completed game day gets its own
+hindsight-optimal lineup from that day's actual stat lines, from the day the trade
+would have cleared (stored with the ruling) on.
+
 Calibration ignores right/wrong. It takes the per-week error (realized - projected) of
 every graded ruling and suggests a band equal to that error's standard error at the
 typical number of graded weeks: a delta smaller than that is inside the engine's noise.
@@ -83,11 +87,36 @@ def _per_week(side: dict, week: int) -> float:
 
 def _realized(side: dict, points: dict, ctx: dict) -> float:
     r = side["rosters"]
+    if ctx.get("sport") == "nba":
+        return daily_points(r["with"], points, ctx) - daily_points(r["without"], points, ctx)
     return lineup_points(r["with"], points, ctx) - lineup_points(r["without"], points, ctx)
 
 
-def grade_row(row: dict, points_for, state: dict) -> Grade:
-    """points_for(season, week, scoring) -> {pid: pts}; state: Sleeper's NFL state."""
+def game_points(stats_rows, scoring: dict) -> dict:
+    """NBA: {player_id: {date: actual points}} for one week; one row per game."""
+    out: dict = {}
+    for r in stats_rows or []:
+        if r.get("date"):
+            out.setdefault(str(r["player_id"]), {})[r["date"]] = \
+                score(r.get("stats") or {}, scoring)
+    return out
+
+
+def daily_points(roster: list, games: dict, ctx: dict) -> float:
+    """NBA: the sum of each game day's hindsight-optimal lineup, from ctx['from_day']."""
+    start = ctx.get("from_day") or ""
+    days = sorted({d for p in roster for d in (games.get(p) or {}) if d >= start})
+    total = 0.0
+    for day in days:
+        cands = [Candidate(p, frozenset(ctx["positions"].get(p) or ()), games[p][day])
+                 for p in roster if day in (games.get(p) or {})]
+        total += optimal(cands, ctx["slots"])[0]
+    return total
+
+
+def grade_row(row: dict, points_for, state: dict, nba: tuple | None = None) -> Grade:
+    """points_for(season, week, scoring) -> {pid: pts}; state: Sleeper's NFL state.
+    nba: (games_for, NBA state), games_for(season, week, scoring) -> {pid: {date: pts}}."""
     t = row.get("trade") or {}
     names = (row.get("context") or {}).get("names") or {}
     g = Grade(row["key"], row["verdict"], row["frozen_at"],
@@ -101,10 +130,14 @@ def grade_row(row: dict, points_for, state: dict) -> Grade:
     if not use or not ctx or "rosters" not in use["me"]:
         g.status, g.note = "ungradable", "frozen before rosters were stored in the ledger"
         return g
-    if ctx.get("sport", "nfl") != "nfl":
-        g.note = "NBA rulings aren't graded yet (trades first: grading comes later)"
-        return g
-    completed = completed_weeks(state, ctx["season"])
+    if ctx.get("sport", "nfl") == "nba":
+        if nba is None:
+            g.status, g.note = "pending", "NBA results weren't loaded"
+            return g
+        points_for, state = nba
+        completed = completed_weeks(state, ctx["season"], last=NBA_LAST_WEEK)
+    else:
+        completed = completed_weeks(state, ctx["season"])
     weeks = [w for w in use["weeks"] if w in completed]
     g.weeks = weeks
     if not weeks:
@@ -150,8 +183,8 @@ def calibrate(grades: list) -> tuple:
                                     f"{len(done)} rulings; sd / sqrt({n})")
 
 
-def grade_all(rows: list, points_for, state: dict) -> Report:
-    grades = [grade_row(r, points_for, state) for r in rows]
+def grade_all(rows: list, points_for, state: dict, nba: tuple | None = None) -> Report:
+    grades = [grade_row(r, points_for, state, nba) for r in rows]
     scored = [g for g in grades if g.correct is not None]
     band = rows[-1]["band"] if rows else 0.0
     suggested, sd, n, note = calibrate(grades)
@@ -159,20 +192,26 @@ def grade_all(rows: list, points_for, state: dict) -> Report:
                   n, note)
 
 
-def stats_source(client):
-    """points_for backed by Sleeper weekly stats, fetched once per (season, week)."""
+def stats_source(client, sport: str = "nfl"):
+    """points_for backed by Sleeper stats, fetched once per (season, week). NBA:
+    {pid: {date: pts}} per game instead of {pid: pts}."""
     raw: dict = {}
 
     def points_for(season, week: int, scoring: dict) -> dict:
         if (season, week) not in raw:
-            raw[(season, week)] = client.stats(str(season), week).data or []
-        return week_points(raw[(season, week)], scoring)
+            raw[(season, week)] = (client.stats(str(season), week, sport).data or []) \
+                if sport != "nfl" else (client.stats(str(season), week).data or [])
+        rows = raw[(season, week)]
+        return game_points(rows, scoring) if sport == "nba" else week_points(rows, scoring)
 
     return points_for
 
 
-def completed_weeks(state: dict, season) -> set:
-    """Regular-season weeks whose games are all final, per Sleeper's NFL state."""
+NBA_LAST_WEEK = 26  # Sleeper's NBA regular season runs about 25 weeks
+
+
+def completed_weeks(state: dict, season, last: int = 18) -> set:
+    """Weeks whose games are all final, per Sleeper's state for the sport."""
     if str(state.get("season")) > str(season) or state.get("season_type") == "post":
-        return set(range(1, 19))
+        return set(range(1, last + 1))
     return set(range(1, int(state.get("week") or 1)))

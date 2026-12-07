@@ -387,7 +387,7 @@ def evaluate(action: dict, snapshot_id: str, *, snapshot: Snapshot | None = None
 
 
 def grade_ledger(client, league_id: str | None = None, *, state: dict | None = None,
-                 points_for=None) -> grade.Report:
+                 points_for=None, nba: tuple | None = None) -> grade.Report:
     """Grade every frozen trade ruling against actual results (§9). Rows frozen before
     rosters were stored are rebuilt from their own snapshots when those still load."""
     rows = []
@@ -398,8 +398,12 @@ def grade_ledger(client, league_id: str | None = None, *, state: dict | None = N
             except Exception:  # noqa: BLE001 - missing or pruned snapshot: ungradable
                 pass
         rows.append(row)
-    state = state if state is not None else client.state().data or {}
-    return grade.grade_all(rows, points_for or grade.stats_source(client), state)
+    sports = {(r.get("context") or {}).get("sport", "nfl") for r in rows}
+    if "nba" in sports and nba is None:
+        nba = (grade.stats_source(client, "nba"), client.state("nba").data or {})
+    if state is None:
+        state = client.state().data or {} if "nfl" in sports else {}
+    return grade.grade_all(rows, points_for or grade.stats_source(client), state, nba)
 
 
 def grade_min_weeks() -> int:

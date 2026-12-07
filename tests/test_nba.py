@@ -399,3 +399,98 @@ def round_trip(store):
     b = evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
                  use_court=False, freeze=False)
     assert a.ruling.delta.me.delta == b.ruling.delta.me.delta
+
+
+# ---- grading -------------------------------------------------------------------------
+
+GRADE_WEEKS = (8, 9, 10, 11)
+NBA_DONE = {"season": "2026", "week": 12, "season_type": "regular"}
+
+
+def graded_league(review_days=0):
+    players = {"PG1": (["PG"], "AAA", 25), "C1": (["C"], "AAA", 30), "C2": (["C"], "AAA", 28),
+               "C3": (["C"], "AAA", 26), "PG2": (["PG"], "BBB", 24),
+               "F2": (["SF", "PF"], "BBB", 23), "PF2": (["PF"], "BBB", 25)}
+    return league({1: ["PG1", "C1", "C2", "C3"], 2: ["PG2", "F2", "PF2"]}, players,
+                  {"AAA": [0, 2, 4], "BBB": [0, 2, 4]}, weeks=GRADE_WEEKS,
+                  settings={"trade_review_days": review_days})
+
+
+def replay(snap, overrides=None):
+    """games_for that replays the projections as actual box scores."""
+    overrides = overrides or {}
+
+    def games_for(season, week, scoring):
+        out = {}
+        for r in snap.projections.get(week, []):
+            pts = overrides.get((r["player_id"], r["date"]), r["stats"]["pts"])
+            out.setdefault(r["player_id"], {})[r["date"]] = float(pts)
+        return out
+    return games_for
+
+
+def test_nba_rulings_grade_on_daily_box_scores():
+    from datadraft import ledger
+    from datadraft.engine import grade_ledger
+
+    snap = graded_league()
+    res = evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+                   snapshot=snap, use_court=False)
+    (row,) = ledger.rows()
+    assert row["context"]["sport"] == "nba" and row["context"]["from_day"] == TODAY
+    rep = grade_ledger(None, state={}, nba=(replay(snap), NBA_DONE))
+    (g,) = rep.grades
+    assert g.status == "graded" and g.weeks == list(GRADE_WEEKS)
+    side = res.ruling.delta.me  # frozen projection for the same weeks: 3 games x 23 a week
+    assert g.realized == g.projected == 69.0 == side.after[8] - side.before[8]
+    assert g.correct is True
+
+
+def test_nba_grading_skips_days_before_the_trade_cleared():
+    from datadraft import ledger
+    from datadraft.engine import grade_ledger
+
+    snap = graded_league(review_days=3)  # clears Thursday Dec 10
+    evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+             snapshot=snap, use_court=False)
+    (row,) = ledger.rows()
+    assert row["context"]["from_day"] == "2026-12-10"
+    base = grade_ledger(None, state={}, nba=(replay(snap), NBA_DONE)).grades[0]
+    # F2 scoring 200 on Monday Dec 7, before the trade cleared, changes nothing.
+    big = grade_ledger(None, state={},
+                       nba=(replay(snap, {("F2", TODAY): 200}), NBA_DONE)).grades[0]
+    assert big.realized == base.realized
+    # ... while a bust after it does.
+    bust = grade_ledger(None, state={},
+                        nba=(replay(snap, {("F2", "2026-12-11"): 0}), NBA_DONE)).grades[0]
+    assert bust.realized < base.realized
+
+
+def test_nba_grading_waits_for_finished_weeks_and_loads_nba_results():
+    from datadraft import ledger
+    from datadraft.engine import grade_ledger
+
+    snap = graded_league()
+    evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+             snapshot=snap, use_court=False)
+    assert ledger.rows()
+
+    class Client:  # what grade_ledger asks Sleeper for when NBA rulings are present
+        def __init__(self):
+            self.calls = []
+
+        def state(self, sport="nfl"):
+            self.calls.append(("state", sport))
+            return type("F", (), {"data": {"season": "2026", "week": 10}})()
+
+        def stats(self, season, week, sport="nfl"):
+            self.calls.append(("stats", week, sport))
+            return type("F", (), {"data": [
+                {"player_id": r["player_id"], "date": r["date"], "stats": r["stats"]}
+                for r in snap.projections.get(week, [])]})()
+
+    c = Client()
+    (g,) = grade_ledger(c).grades
+    assert g.status == "pending" and g.weeks == [8, 9]  # weeks 10-11 still to play
+    assert ("state", "nba") in c.calls and ("stats", 8, "nba") in c.calls
+    assert ("state", "nfl") not in c.calls
