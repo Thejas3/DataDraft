@@ -113,6 +113,28 @@ def test_ruling_then_progressive_court_then_public_page(world):
     assert recent[0]["slug"] == r["slug"]
 
 
+def test_receipts_grade_saved_rulings_and_link_them(world, monkeypatch):
+    t = logged_in(world)
+    assert t.get("/api/leagues/fixture/receipts").json()["grades"] == []
+    r = t.post("/api/leagues/fixture/rulings", json=trade_body(world["raw"])).json()
+    mid = t.get("/api/leagues/fixture/receipts").json()
+    (g,) = mid["grades"]
+    assert (g["slug"], g["verdict"], g["status"]) == (r["slug"], "REJECT", "pending")
+    assert g["give"] == list(TRADE_NAMES[:2]) and mid["accuracy"] is None
+    assert mid["min_weeks"] == 4
+    # The season is over, so every horizon week is final; stats replay projections.
+    import datadraft.api as api_mod
+    real = api_mod.grade_ledger
+    monkeypatch.setattr(api_mod, "grade_ledger",
+                        lambda c, lg: real(c, lg, state={"season": "2099", "week": 1}))
+    done = t.get("/api/leagues/fixture/receipts").json()
+    (g,) = done["grades"]
+    assert g["status"] == "graded" and g["weeks"] == r["trade"]["weeks"]
+    assert g["correct"] is not None and done["graded"] == 1
+    assert "calibration needs 5" in done["calibration_note"]
+    assert app_client(world).get("/api/leagues/fixture/receipts").status_code == 401
+
+
 def test_rate_limit_per_league(world):
     t = logged_in(world, rulings_per_hour=2)
     for _ in range(2):

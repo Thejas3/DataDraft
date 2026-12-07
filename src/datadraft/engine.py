@@ -27,7 +27,7 @@ from .projections import Availability, GuardError, guard, positions, project
 from .snapshot import Snapshot, load_snapshot
 
 __all__ = ["evaluate", "Result", "BAND", "player_name", "positions", "player_profile",
-           "copy_dm", "clear_caches", "grade_ledger"]
+           "copy_dm", "clear_caches", "grade_ledger", "grade_min_weeks"]
 
 LEAGUE_TYPES = {0: "redraft", 1: "keeper", 2: "dynasty"}
 PICK_OR_FAAB = re.compile(r"\b(pick|round|rd|1st|2nd|3rd|faab)\b|\$", re.I)
@@ -274,3 +274,8 @@ def grade_ledger(client, league_id: str | None = None, *, state: dict | None = N
         rows.append(row)
     state = state if state is not None else client.state().data or {}
     return grade.grade_all(rows, points_for or grade.stats_source(client), state)
+
+
+def grade_min_weeks() -> int:
+    """Finished weeks a ruling needs before it is graded."""
+    return grade.MIN_WEEKS

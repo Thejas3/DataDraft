@@ -30,7 +30,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import db
-from .engine import copy_dm, evaluate, player_name, player_profile, positions
+from .engine import copy_dm, evaluate, grade_ledger, grade_min_weeks, player_name, player_profile, positions
 from .ingest import FetchError, SleeperClient
 from .snapshot import NoBuild, build_snapshot, load_snapshot
 
@@ -317,6 +317,27 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
             "order by created_at desc limit %s", (league_id, max(1, min(limit, 50)))).fetchall()
         return [{"slug": s, "verdict": b["verdict"], "trade": b.get("trade"),
                  "created_at": c.isoformat()} for s, b, c in rows]
+
+    @app.get("/api/leagues/{league_id}/receipts")
+    def receipts(league_id: str = Depends(league)):
+        """Every frozen ruling graded against actual results (§9), newest first."""
+        rep = grade_ledger(client(), league_id)
+        slugs = dict(db.conn().execute(
+            "select ledger_key, slug from rulings where league_id = %s and ledger_key is "
+            "not null order by created_at", (league_id,)).fetchall())
+        return {"correct": rep.correct, "graded": rep.graded, "accuracy": rep.accuracy,
+                "band": rep.band, "suggested_band": rep.suggested_band,
+                "error_sd": rep.error_sd, "typical_weeks": rep.typical_weeks,
+                "calibration_note": rep.calibration_note, "min_weeks": grade_min_weeks(),
+                "grades": [{"slug": slugs.get(g.key), "verdict": g.verdict,
+                            "frozen_at": dt.datetime.fromtimestamp(g.frozen_at, dt.UTC)
+                            .strftime("%Y-%m-%dT%H:%MZ"),
+                            "give": g.give, "get": g.get, "status": g.status,
+                            "weeks": g.weeks, "projected": g.projected,
+                            "realized": g.realized, "them_projected": g.them_projected,
+                            "them_realized": g.them_realized, "correct": g.correct,
+                            "note": g.note}
+                           for g in reversed(rep.grades)]}
 
     @app.get("/api/public/rulings/{slug}")
     def public_ruling(slug: str, response: Response):

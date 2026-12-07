@@ -69,7 +69,8 @@ class FakeSleeper(SleeperClient):
         if self.down:
             raise FetchError("down")
         path = url.removeprefix("https://api.sleeper.app")
-        if path.startswith("/projections/"):
+        if path.startswith("/projections/") or path.startswith("/stats/"):
+            # Stats replay the projections as actual results.
             week = path.split("?")[0].rsplit("/", 1)[1]
             return json.dumps(self.projections_by_week.get(week, [])).encode()
         if path not in self.routes:
