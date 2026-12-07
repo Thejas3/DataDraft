@@ -46,7 +46,9 @@ class Report:
 
 
 def _played(stats: dict) -> bool:
-    return bool((stats or {}).get("gp") or (stats or {}).get("gms_active"))
+    # `gp`, not `gms_active`: dressing without a snap scores nothing, and isn't a
+    # projection miss.
+    return bool((stats or {}).get("gp"))
 
 
 def compare(snap, client, weeks: list[int], now: float | None = None) -> Report:

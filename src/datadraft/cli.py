@@ -10,6 +10,8 @@ With DATABASE_URL set (Milestone 2), rulings sit on the daily build in Postgres:
   datadraft pipeline [--league ID ...]   run the daily build (default: DATADRAFT_LEAGUES)
   datadraft status                       show the current build
   datadraft compare <league_id> [--weeks 6-8]   backtest Sleeper vs the baseline
+  datadraft calibrate [--sport nba] [--season 2025 ...] [--league ID]
+                                         measure the playoff-odds priors
   datadraft serve [--port 8000]          the HTTP API (needs DATADRAFT_PASSPHRASE/SECRET)
 
 "A, B for C" means you send A and B and receive C. Your team is whichever roster holds
@@ -282,9 +284,9 @@ def render_trade_odds(result) -> str:
         b, a = to.before.teams[rid].playoff, to.after.teams[rid].playoff
         out.append(f"| {team_name(snap, rid)} | {_pct(b)} | **{_pct(a)}** | "
                    f"{(a - b) * 100:+.0f} pts |")
-    absences = ("players miss single games at a base rate, and the old rosters play "
-                "until the trade clears" if snap.sport == "nba"
-                else "injuries are drawn at position base rates")
+    absences = ("players miss games at rates measured from past seasons, and the old "
+                "rosters play until the trade clears" if snap.sport == "nba"
+                else "players miss weeks at rates measured from past seasons")
     out.append(f"\nSame {to.before.sims:,} simulated seasons both ways; {absences}, so bench "
                "depth counts.")
     for n in to.before.notes:
@@ -450,6 +452,29 @@ def cmd_compare(args) -> int:
     return 0
 
 
+def cmd_calibrate(args) -> int:
+    from .calibrate import render as render_calibration
+    from .calibrate import run
+
+    client = make_client()
+    scoring = None
+    try:
+        if args.league:
+            league = client.league(args.league).data
+            if not league:
+                print(f"No Sleeper league with id {args.league}.", file=sys.stderr)
+                return 1
+            scoring = league.get("scoring_settings")
+            args.sport = league.get("sport") or args.sport
+        seasons = args.season or [str(int(client.state(args.sport).data["season"]) - 1),
+                                  str(client.state(args.sport).data["season"])]
+        print(render_calibration(run(client, args.sport, seasons, scoring)))
+    except FetchError as e:
+        print(f"Can't reach Sleeper: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def render_grades(rep) -> str:
     out = ["# Receipts: graded rulings\n"]
     if not rep.grades:
@@ -557,6 +582,13 @@ def main(argv=None) -> int:
     cp.add_argument("league_id")
     cp.add_argument("--weeks", default="6-8", help="finished weeks, e.g. 6-8")
     cp.set_defaults(func=cmd_compare)
+    ca = sub.add_parser("calibrate", help="measure the playoff-odds priors from past seasons")
+    ca.add_argument("--sport", choices=["nfl", "nba"], default="nfl")
+    ca.add_argument("--season", action="append",
+                    help="season (repeatable; default: last season and this one)")
+    ca.add_argument("--league", help="score with this league's settings (default half-PPR "
+                                     "for NFL, Sleeper's default points for NBA)")
+    ca.set_defaults(func=cmd_calibrate)
     od = sub.add_parser("odds", help="playoff odds, or how a trade changes them")
     od.add_argument("league_id")
     od.add_argument("--trade", help="'A, B for C': odds without and with this trade")

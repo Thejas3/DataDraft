@@ -12,11 +12,14 @@ depth-as-insurance fix. Standings rank by wins, then points for; the top
 Random numbers belong to (snapshot, week, player), not to a team, so the with- and
 without-trade runs see identical player outcomes and their difference is precise.
 
-SPREAD and ABSENCE are priors, stated here, to be calibrated against graded results
-the way the verdict band is (grade.py).
+SPREAD and ABSENCE are measured, not guessed: `datadraft calibrate` (calibrate.py)
+compares Sleeper's past projections with what happened. Absence grows with how far
+ahead a game is (a player healthy today is likelier to miss week 8 than week 1), so
+ABSENCE holds (weeks ahead, rate) points, read with linear interpolation.
 
 NBA leagues simulate every game rather than every week: each game's score is drawn
-around its projection (NBA_SPREAD), a player can miss any single game (NBA_ABSENCE),
+around its projection (NBA_SPREAD, tighter for bigger projections), a player can miss
+any single game (NBA_ABSENCE, by days ahead),
 and each game day's lineup is set from whoever is present. The current week starts
 from the points Sleeper has already counted. Trade odds keep the old rosters for game
 days before the trade would clear.
@@ -24,6 +27,7 @@ days before the trade would clear.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 from dataclasses import dataclass, field
 
@@ -33,11 +37,41 @@ from .lineup import NESTED_ORDER, SLOT_ELIGIBILITY, Candidate, optimal, starting
 from .projections import cell, positions
 
 SIMS = 2000
-SPREAD = {"QB": 0.40, "RB": 0.55, "WR": 0.60, "TE": 0.65, "K": 0.45, "DEF": 0.60}
-ABSENCE = {"QB": 0.03, "RB": 0.06, "WR": 0.05, "TE": 0.05, "K": 0.01, "DEF": 0.0}
-DEFAULT_SPREAD, DEFAULT_ABSENCE = 0.60, 0.05
-NBA_SPREAD = 0.35  # one game's fantasy points vary much less than an NFL week's
-NBA_ABSENCE = 0.06  # rest days, late scratches and short injuries, per game
+# Measured by `datadraft calibrate` on 2025 + 2026 weeks 1-12 (NFL, half-PPR) and the
+# 2025-26 season + 2026-27 weeks 1-7 (NBA); rerun it after each season.
+SPREAD = {"QB": 0.42, "RB": 0.60, "WR": 0.67, "TE": 0.74, "K": 0.58, "DEF": 0.86}
+# (weeks ahead, probability of missing that week's game): injuries, benchings and
+# releases among players who played the week before. Team defenses never miss.
+ABSENCE = {
+    "QB": ((1, 0.100), (2, 0.157), (3, 0.175), (4, 0.190), (6, 0.228), (8, 0.261)),
+    "RB": ((1, 0.061), (2, 0.104), (3, 0.128), (4, 0.151), (6, 0.168), (8, 0.178)),
+    "WR": ((1, 0.077), (2, 0.117), (3, 0.144), (4, 0.162), (6, 0.180), (8, 0.183)),
+    "TE": ((1, 0.054), (2, 0.088), (3, 0.097), (4, 0.110), (6, 0.126), (8, 0.150)),
+    "K": ((1, 0.029), (2, 0.059), (3, 0.083), (4, 0.100), (6, 0.118), (8, 0.140)),
+    "DEF": ((1, 0.0),),
+}
+DEFAULT_SPREAD, DEFAULT_ABSENCE = 0.67, ABSENCE["WR"]
+# (projected points, CV): one game's score; big projections vary less, relatively.
+NBA_SPREAD = ((15, 0.56), (25, 0.40), (38, 0.31), (52, 0.26))
+# (days ahead, probability of missing that game): rest days, injuries, benchings.
+NBA_ABSENCE = ((2, 0.101), (7, 0.142), (16, 0.190), (33.5, 0.237), (60.5, 0.276))
+
+def interp(table, x: float) -> float:
+    """A (x, y) table read with linear interpolation, flat past either end. A bare
+    number is a flat table."""
+    if isinstance(table, (int, float)):
+        return float(table)
+    pts = sorted(table)
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+def nba_spread(mu: float) -> float:
+    return interp(NBA_SPREAD, mu)
 
 
 @dataclass
@@ -105,8 +139,12 @@ class Draws:
     """Per (week, player): N drawn scores and an absence mask, made on first use."""
 
     def __init__(self, snap, matrix: dict, seed: str, sims: int):
+        from .delta import week_over
+
         self.snap, self.matrix, self.seed, self.n = snap, matrix, seed, sims
         self._cache: dict = {}
+        # weeks ahead count from the first week still to play (1 = that week)
+        self.first = snap.current_week + (1 if week_over(snap) else 0)
 
     def get(self, week: int, pid: str) -> tuple[np.ndarray, np.ndarray]:
         key = (week, pid)
@@ -120,7 +158,8 @@ class Draws:
                 pts = rng.gamma(k, mu / k, self.n)
             else:
                 pts = np.zeros(self.n)
-            absent = rng.random(self.n) < ABSENCE.get(pos, DEFAULT_ABSENCE)
+            ahead = max(1, week - self.first + 1)
+            absent = rng.random(self.n) < interp(ABSENCE.get(pos, DEFAULT_ABSENCE), ahead)
             self._cache[key] = (pts, absent)
         return self._cache[key]
 
@@ -130,11 +169,12 @@ class Draws:
         comparison still see identical outcomes."""
         rng = _stream(self.seed, week, f"{pid}|{day}")
         if mu > 0:
-            k = 1 / NBA_SPREAD ** 2
+            k = 1 / nba_spread(mu) ** 2
             pts = rng.gamma(k, mu / k, self.n)
         else:
             pts = np.zeros(self.n)
-        return pts, rng.random(self.n) < NBA_ABSENCE
+        ahead = max(1, (dt.date.fromisoformat(day) - self.snap.today).days)
+        return pts, rng.random(self.n) < interp(NBA_ABSENCE, ahead)
 
 
 def daily_scores(snap, matrix: dict, draws: Draws, players, week: int, slots: list,

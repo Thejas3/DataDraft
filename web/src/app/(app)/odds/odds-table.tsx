@@ -43,8 +43,8 @@ export function OddsTable() {
           </table>
           <p className="small slate">
             {league.sport === "nba"
-              ? "Every game is simulated: each player's score is drawn around his projection, players miss single games at a typical rate, and each day's lineup is set from whoever plays,"
-              : "Each player's weekly score is drawn around his projection, and players can miss weeks at typical rates for their position,"}
+              ? "Every game is simulated: each player's score is drawn around his projection, players miss games at rates measured from past seasons, and each day's lineup is set from whoever plays,"
+              : "Each player's weekly score is drawn around his projection, and players miss weeks at rates measured from past seasons (higher the further ahead),"}
             {" "}so a deep bench helps. The gold line marks the playoff cut.
           </p>
           {data.notes.map((n, k) => <p key={k} className="notice n-warn">{n}</p>)}

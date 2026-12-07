@@ -13,6 +13,7 @@ datadraft startsit <league_id> --team <you>   # this week's best lineup
 datadraft find <league_id> --team <you>       # trades that help both lineups
 datadraft odds <league_id> [--trade "A for B"] # playoff odds, with and without a trade
 datadraft grade                               # how saved rulings did against actuals
+datadraft calibrate [--sport nba]             # re-measure the odds' spread and absence rates
 ```
 
 `--team` takes your Sleeper username, team name or roster number. Waivers checks the top
@@ -45,8 +46,8 @@ sets the next lineup to lock: today's while any of today's games is still to tip
 as Sleeper's NBA dates are.
 
 Playoff odds simulate every remaining game: each score is drawn around its projection,
-players miss single games at a base rate, and each day's lineup is set from whoever
-plays. The current week starts from the points Sleeper has already counted. Trade
+players miss games at rates measured from past seasons (more often the further ahead the
+game), and each day's lineup is set from whoever plays. The current week starts from the points Sleeper has already counted. Trade
 odds keep the old rosters until the trade would clear.
 
 `datadraft grade` and the receipts page grade NBA rulings the way they were made: each
