@@ -145,6 +145,19 @@ def test_pipeline_publishes_and_db_snapshot_matches_file_mode(pg, recorded_raw):
     assert again.ruling.delta.me.per_week == res.ruling.delta.me.per_week
     assert pg.execute("select count(*) from ledger").fetchone()[0] == 1
     assert load_snapshot(snap.snapshot_id).players == snap.players
+    # Grading reads the row back from Postgres; an old row without rosters is rebuilt
+    # from its stored snapshot and gives the same grade.
+    from datadraft import grade, ledger
+    from datadraft.engine import grade_ledger
+    (row,) = ledger.rows("fixture")
+    flat = lambda season, week, scoring: {p: 10.0 for p in row["context"]["positions"]}  # noqa: E731
+    state = {"season": "2027", "week": 1}
+    (g,) = grade_ledger(None, state=state, points_for=flat).grades
+    assert g.status == "graded" and g.weeks == row["trade"]["weeks"]
+    old = {k: v for k, v in row.items() if k != "context"}
+    pg.execute("update ledger set row = %s", (json.dumps(old),))
+    (g2,) = grade_ledger(None, state=state, points_for=flat).grades
+    assert (g2.status, g2.realized, g2.correct) == (g.status, g.realized, g.correct)
 
 
 def test_failed_validation_keeps_previous_build(pg, recorded_raw):

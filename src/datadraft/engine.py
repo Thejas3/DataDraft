@@ -19,7 +19,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from . import court, ledger
+from . import court, grade, ledger
 from .decide import BAND, Ruling, StartSit, Waivers, rule, start_sit, waivers
 from .delta import Evaluator, Invalid, horizon, parse_trade, player_name, trade_from_ids
 from .lineup import unsupported_slots
@@ -27,7 +27,7 @@ from .projections import Availability, GuardError, guard, positions, project
 from .snapshot import Snapshot, load_snapshot
 
 __all__ = ["evaluate", "Result", "BAND", "player_name", "positions", "player_profile",
-           "copy_dm", "clear_caches"]
+           "copy_dm", "clear_caches", "grade_ledger"]
 
 LEAGUE_TYPES = {0: "redraft", 1: "keeper", 2: "dynasty"}
 PICK_OR_FAAB = re.compile(r"\b(pick|round|rd|1st|2nd|3rd|faab)\b|\$", re.I)
@@ -256,5 +256,21 @@ def evaluate(action: dict, snapshot_id: str, *, snapshot: Snapshot | None = None
         result.evidence = court.bundle(snap, matrix, ruling)
     if freeze:
         result.ledger_key = ledger.freeze(action, snapshot_id, snap.league.get("league_id", ""),
-                                          ruling)
+                                          ruling, snap)
     return result
+
+
+def grade_ledger(client, league_id: str | None = None, *, state: dict | None = None,
+                 points_for=None) -> grade.Report:
+    """Grade every frozen trade ruling against actual results (§9). Rows frozen before
+    rosters were stored are rebuilt from their own snapshots when those still load."""
+    rows = []
+    for row in ledger.rows(league_id):
+        if not row.get("context") and row.get("trade"):
+            try:
+                row = ledger.backfill(row, load_snapshot(row["snapshot_id"]))
+            except Exception:  # noqa: BLE001 - missing or pruned snapshot: ungradable
+                pass
+        rows.append(row)
+    state = state if state is not None else client.state().data or {}
+    return grade.grade_all(rows, points_for or grade.stats_source(client), state)

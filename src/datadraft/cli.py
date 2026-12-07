@@ -24,7 +24,7 @@ import sys
 
 from . import db
 
-from .engine import BAND, copy_dm, evaluate, player_name
+from .engine import BAND, copy_dm, evaluate, grade_ledger, player_name
 from .ingest import FetchError, PayloadStore, SleeperClient, data_dir
 from .snapshot import NoBuild, build_snapshot
 
@@ -342,6 +342,53 @@ def cmd_compare(args) -> int:
     return 0
 
 
+def _signed(x: float) -> str:
+    return f"{x:+.2f}".replace("-", "−")
+
+
+def render_grades(rep) -> str:
+    out = ["# Receipts: graded rulings\n"]
+    if not rep.grades:
+        return out[0] + "\nNo rulings frozen yet. Run `datadraft trade` first.\n"
+    acc = (f"{rep.correct} of {rep.graded} right ({rep.accuracy:.0%})" if rep.graded
+           else "no ACCEPT/REJECT/COUNTER ruling has 4 finished weeks yet")
+    out.append(f"Accuracy: {acc}. Toss-ups are listed but not graded.\n")
+    out += ["| Ruling | Trade | Weeks | Projected | Actual | Result |",
+            "|---|---|---:|---:|---:|---|"]
+    for g in rep.grades:
+        trade = f"{', '.join(g.give)} for {', '.join(g.get)}" if g.give else g.key
+        if g.status in ("graded", "pending") and g.weeks:
+            nums = f"{_signed(g.projected)} | {_signed(g.realized)}"
+        else:
+            nums = "– | –"
+        result = {True: "right", False: "wrong"}.get(g.correct, g.status)
+        if g.note:
+            result += f" ({g.note})"
+        out.append(f"| {g.verdict} | {trade} | {len(g.weeks)} | {nums} | {result} |")
+    out.append("\nProjected and actual are your lineup change in pts/week over the finished "
+               "weeks, using hindsight-best lineups on both rosters.\n")
+    out.append("## Band calibration\n")
+    if rep.suggested_band is None:
+        out.append(f"Current band ±{rep.band:.1f} pts/week. Not enough data: "
+                   f"{rep.calibration_note}.")
+    else:
+        out.append(f"Current band ±{rep.band:.1f} pts/week; the data suggests "
+                   f"±{rep.suggested_band:.1f} ({rep.calibration_note}). Rule with "
+                   f"`--band {rep.suggested_band:.1f}` to try it.")
+    return "\n".join(out) + "\n"
+
+
+def cmd_grade(args) -> int:
+    client = make_client()
+    try:
+        rep = grade_ledger(client, args.league)
+    except FetchError as e:
+        print(f"Can't reach Sleeper right now: {e}. Try again shortly.", file=sys.stderr)
+        return 2
+    print(render_grades(rep))
+    return 0
+
+
 def cmd_serve(args) -> int:
     from .api import serve
 
@@ -381,6 +428,9 @@ def main(argv=None) -> int:
     cp.add_argument("league_id")
     cp.add_argument("--weeks", default="6-8", help="finished weeks, e.g. 6-8")
     cp.set_defaults(func=cmd_compare)
+    gr = sub.add_parser("grade", help="grade frozen rulings against actual results")
+    gr.add_argument("--league", help="only this league id")
+    gr.set_defaults(func=cmd_grade)
     sv = sub.add_parser("serve", help="run the HTTP API")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)
