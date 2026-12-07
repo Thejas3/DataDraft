@@ -37,5 +37,5 @@ type = "forbidden"
 source_modules = ["datadraft.api", "datadraft.cli", "datadraft.bot"]
 forbidden_modules = ["datadraft.projections", "datadraft.scoring", "datadraft.lineup",
                      "datadraft.delta", "datadraft.decide", "datadraft.court",
-                     "datadraft.ledger", "datadraft.grade", "datadraft.finder", "datadraft.odds"]
+                     "datadraft.ledger", "datadraft.grade", "datadraft.finder", "datadraft.odds", "datadraft.nba"]
 allow_indirect_imports = true

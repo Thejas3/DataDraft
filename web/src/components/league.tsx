@@ -25,9 +25,9 @@ export function useLeague(): Ctx {
 
 const TABS = [
   { href: "/court", label: "Trade Court" },
-  { href: "/waivers", label: "Waivers" },
-  { href: "/startsit", label: "Start-Sit" },
-  { href: "/odds", label: "Odds" },
+  { href: "/waivers", label: "Waivers", nflOnly: true },
+  { href: "/startsit", label: "Start-Sit", nflOnly: true },
+  { href: "/odds", label: "Odds", nflOnly: true },
   { href: "/players", label: "Players" },
 ];
 
@@ -84,7 +84,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const tabs = (
     <>
-      {TABS.map((t) => (
+      {TABS.filter((t) => !(t.nflOnly && league?.sport === "nba")).map((t) => (
         <Link key={t.href} href={t.href} aria-current={path.startsWith(t.href) ? "page" : undefined}>
           {t.label}
         </Link>
@@ -133,7 +133,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </main>
       <footer className="site"><div className="wrap">Data: nflverse (CC BY 4.0), Sleeper</div></footer>
-      <nav className="tabbar" aria-label="Sections">{tabs}</nav>
+      <nav className="tabbar" aria-label="Sections"
+           style={league?.sport === "nba" ? { gridTemplateColumns: "repeat(2, 1fr)" } : undefined}>{tabs}</nav>
       <div className="sr-only" aria-live="polite" role="status">{live}</div>
       {toastMsg && <div className="toast" aria-hidden="true">{toastMsg}</div>}
     </>

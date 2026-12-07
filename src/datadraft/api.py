@@ -261,6 +261,7 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
         n = db.conn().execute("select count(*) from rulings where league_id = %s",
                               (league_id,)).fetchone()[0]
         return {"league_id": league_id, "name": snap.league.get("name"), "season": snap.season,
+                "sport": snap.sport,
                 "week": snap.current_week, "teams": teams, "rulings_saved": n,
                 "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of},
                 "warnings": list(snap.warnings)}

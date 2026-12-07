@@ -15,6 +15,9 @@ SLOT_ELIGIBILITY = {
     "WRRB_FLEX": {"RB", "WR"},
     "REC_FLEX": {"WR", "TE"},
     "SUPER_FLEX": {"QB", "RB", "WR", "TE"},
+    # NBA (nba.py): positions, then G, F and UTIL; never nested, so the exact solver runs.
+    "PG": {"PG"}, "SG": {"SG"}, "SF": {"SF"}, "PF": {"PF"}, "C": {"C"},
+    "G": {"PG", "SG"}, "F": {"SF", "PF"}, "UTIL": {"PG", "SG", "SF", "PF", "C"},
 }
 NON_STARTING = {"BN", "IR", "TAXI"}
 NESTED_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF", "FLEX", "SUPER_FLEX"]
@@ -60,10 +63,39 @@ def _greedy(candidates, slots):
     return total, lineup
 
 
+def _everyone_starts(candidates, slots):
+    """If every positive candidate can start at once, that lineup is optimal: find one
+    with augmenting paths (Kuhn). The common NBA day: fewer players with a game than
+    slots. Returns None when someone has to sit."""
+    playing = sorted((c for c in candidates if c.points > 0), key=lambda c: c.player_id)
+    if len(playing) > len(slots):
+        return None
+    owner = [None] * len(slots)  # slot index -> index into playing
+
+    def place(i, seen):
+        for j, slot in enumerate(slots):
+            if j in seen or not playing[i].positions & SLOT_ELIGIBILITY[slot]:
+                continue
+            seen.add(j)
+            if owner[j] is None or place(owner[j], seen):
+                owner[j] = i
+                return True
+        return False
+
+    for i in range(len(playing)):
+        if not place(i, set()):
+            return None
+    lineup = {playing[i].player_id: slots[j] for j, i in enumerate(owner) if i is not None}
+    return sum(c.points for c in playing), lineup
+
+
 def _exact(candidates, slots):
     n = len(slots)
     if n == 0:
         return 0.0, {}
+    easy = _everyone_starts(candidates, slots)
+    if easy is not None:
+        return easy
     big = 1e9
     # Columns: real players, then one empty "nobody" option per slot.
     cols = list(candidates) + [None] * n

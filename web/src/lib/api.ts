@@ -64,6 +64,7 @@ export type League = {
   league_id: string;
   name: string;
   season: string;
+  sport: "nfl" | "nba";
   week: number;
   teams: Team[];
   rulings_saved: number;

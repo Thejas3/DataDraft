@@ -1,6 +1,6 @@
 # DataDraft
 
-Trade rulings for Sleeper redraft leagues. It scores every remaining week with your
+Trade rulings for Sleeper redraft leagues (NFL, and NBA points leagues for trades). It scores every remaining week with your
 league's own scoring and lineup slots, then rules ACCEPT, REJECT, TOSS-UP or COUNTER.
 
 ```
@@ -23,6 +23,23 @@ have kicked off in their slots with their actual points and only fills the open 
 Your team is whichever roster holds A and B, so anyone in the league can run it.
 Set `ANTHROPIC_API_KEY` to add the court's sourced for/against arguments; without it
 the ruling and numbers still print.
+
+## NBA
+
+NBA points leagues get trade rulings (verdict, counteroffer, court arguments, ledger)
+and trade ideas, in the CLI, API, web app and Discord. `datadraft leagues` lists both
+sports; every other command takes an NBA league id as is.
+
+Sleeper projects NBA games one at a time and lineups are set daily, so a team's week
+is the sum of each game day's best lineup from the players who play that day (PG, SG,
+SF, PF, C, G, F and UTIL slots; multi-position players fit wherever they're eligible).
+Days before a trade could clear are left out. IR and out-for-season zero the rest of
+the year; Out zeroes the rest of this week. Trade ideas rank swaps by what each player
+adds to or costs each side's real daily lineups, then rule on the best 100 in full.
+
+Not yet for NBA: waivers, start/sit, playoff odds, grading, and category leagues
+(those are refused rather than valued wrongly). NBA needs no daily build; snapshots
+come straight from Sleeper and reload offline like NFL ones.
 
 ## Storage: files or Postgres
 

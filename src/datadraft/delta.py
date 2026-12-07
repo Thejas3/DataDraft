@@ -159,6 +159,10 @@ def first_week(snap, involved: tuple, clears: dt.date | None = None) -> int:
     """The current week counts only if the move clears (trade review, or a waiver claim
     processing) before every involved player's game this week. Otherwise the horizon
     starts next week. `clears` defaults to today + the league's trade review days."""
+    if getattr(snap, "sport", "nfl") == "nba":
+        from . import nba
+
+        return nba.first_week(snap)  # days before the trade clears are dropped in project
     if clears is None:
         review = snap.settings.get("trade_review_days")
         review = DEFAULT_REVIEW_DAYS if review is None else int(review)
@@ -220,14 +224,66 @@ class Evaluator:
         self.slots = starting_slots(snap.roster_positions)
         self.limit = active_limit(snap)
         self._cache: dict = {}
+        self._days: dict = {}  # NBA: (players with a game, date) -> one day's lineup
+        self.daily = getattr(snap, "sport", "nfl") == "nba"
 
     def week(self, players: frozenset, week: int) -> tuple[float, dict]:
         key = (players, week)
         if key not in self._cache:
-            cands = [Candidate(p, positions(self.snap.players, p),
-                               cell(self.matrix, week, p).points) for p in sorted(players)]
-            self._cache[key] = optimal(cands, self.slots)
+            if self.daily:
+                self._cache[key] = self._daily(players, week)
+            else:
+                cands = [Candidate(p, positions(self.snap.players, p),
+                                   cell(self.matrix, week, p).points) for p in sorted(players)]
+                self._cache[key] = optimal(cands, self.slots)
         return self._cache[key]
+
+    def _daily(self, players: frozenset, week: int) -> tuple[float, dict]:
+        """NBA: the week is the sum of each day's optimal lineup from the players with a
+        game that day. The returned slots are each player's most frequent one."""
+        by_day: dict = {}
+        for p in players:
+            for day, pts in cell(self.matrix, week, p).days:
+                by_day.setdefault(day, []).append((p, pts))
+        total, counts = 0.0, {}
+        for day, games in by_day.items():
+            key = (frozenset(p for p, _ in games), day)
+            if key not in self._days:
+                cands = [Candidate(p, positions(self.snap.players, p), pts)
+                         for p, pts in sorted(games)]
+                self._days[key] = optimal(cands, self.slots)
+            pts, lineup = self._days[key]
+            total += pts
+            for p, slot in lineup.items():
+                counts.setdefault(p, {}).setdefault(slot, 0)
+                counts[p][slot] += 1
+        slots = {p: max(c.items(), key=lambda kv: (kv[1], kv[0]))[0] for p, c in counts.items()}
+        return total, slots
+
+    def empty_days(self, players: frozenset, week: int) -> dict:
+        """NBA: {slot type: game days in `week` this lineup leaves it empty}."""
+        days = sorted({g["date"] for g in self.snap.schedule
+                       if int(g.get("week") or 0) == week and g.get("date")
+                       and any(cell(self.matrix, week, p).days for p in players)})
+        played = {d for p in players for d, _ in cell(self.matrix, week, p).days}
+        out: dict = {}
+        for day in days:
+            if day not in played:
+                continue  # before the trade clears, or nobody plays
+            games = [(p, pts) for p in players for d, pts in cell(self.matrix, week, p).days
+                     if d == day]
+            key = (frozenset(p for p, _ in games), day)
+            if key not in self._days:
+                cands = [Candidate(p, positions(self.snap.players, p), pts)
+                         for p, pts in sorted(games)]
+                self._days[key] = optimal(cands, self.slots)
+            filled = list(self._days[key][1].values())
+            for slot in self.slots:
+                if slot in filled:
+                    filled.remove(slot)
+                else:
+                    out[slot] = out.get(slot, 0) + 1
+        return out
 
     def by_week(self, players: frozenset) -> dict:
         return {w: round(self.week(players, w)[0], 2) for w in self.weeks}

@@ -23,7 +23,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from . import court, finder, grade, ledger, odds
+from . import court, finder, grade, ledger, nba, odds
 from .decide import BAND, Ruling, StartSit, Waivers, rule, start_sit, waivers
 from .delta import Evaluator, Invalid, horizon, parse_trade, player_name, trade_from_ids
 from .lineup import unsupported_slots
@@ -58,6 +58,8 @@ class Result:
 def _unsupported(snap: Snapshot, text: str) -> str:
     """D16: refuse what the engine can't value rather than value it wrongly."""
     kind = int(snap.settings.get("type") or 0)
+    if snap.sport == "nba" and not any(float(v or 0) for v in snap.scoring.values()):
+        return "NBA category leagues aren't supported yet (points leagues only)"
     if kind != 0:
         return f"{LEAGUE_TYPES.get(kind, 'this')} leagues aren't supported yet (redraft only)"
     if PICK_OR_FAAB.search(text):
@@ -133,7 +135,8 @@ def player_profile(snap: Snapshot, pid: str) -> dict | None:
         c = matrix[w].get(pid)
         if c is not None:
             weeks.append({"week": w, "points": c.points, "source": c.source,
-                          "availability": c.availability, "approx": c.approx})
+                          "availability": c.availability, "approx": c.approx,
+                          **({"games": len(c.days)} if snap.sport == "nba" else {})})
     key, match = snap.xwalk.get(pid) or (None, None)
     usage = []
     ps = (snap.nflverse or {}).get("player_stats")
@@ -142,12 +145,12 @@ def player_profile(snap: Snapshot, pid: str) -> dict | None:
                             "rushing_yards", "attempts", "passing_yards", "fantasy_points_ppr")
                 if c in ps.columns]
         usage = ps.filter(ps["player_id"] == key).sort("week").select(cols).to_dicts()
-    a = Availability(snap).absence(pid)
+    note = Availability(snap).absence(pid).note if snap.sport == "nfl" else None
     return {"player_id": pid, "name": player_name(snap.players, pid),
             "positions": sorted(positions(snap.players, pid)), "team": info.get("team"),
             "injury_status": info.get("injury_status"),
             "injury_body_part": info.get("injury_body_part"),
-            "status_as_of": snap.build_as_of, "estimated_return": a.note or None,
+            "status_as_of": snap.build_as_of, "estimated_return": note or None,
             "nflverse_match": bool(key), "projections": weeks, "usage": usage,
             "notes": [fallback] if fallback else []}
 
@@ -263,7 +266,7 @@ def _cached(key: tuple, snap: Snapshot, make):
 
 
 def _odds(action: dict, snap: Snapshot) -> Result:
-    reason = _unsupported(snap, "")
+    reason = _unsupported(snap, "") or (nba.unsupported("odds") if snap.sport == "nba" else "")
     if reason:
         return Result(Ruling("UNSUPPORTED", reason), snap, error=reason)
     if snap.current_week >= int(snap.settings.get("playoff_week_start") or 15):
@@ -279,7 +282,8 @@ def _odds(action: dict, snap: Snapshot) -> Result:
 
 
 def _roster_action(action: dict, snap: Snapshot) -> Result:
-    reason = _unsupported(snap, "")
+    reason = _unsupported(snap, "") or (
+        nba.unsupported(action["type"]) if snap.sport == "nba" else "")
     if reason:
         return Result(Ruling("UNSUPPORTED", reason), snap, error=reason)
     rid = int(action["roster_id"])

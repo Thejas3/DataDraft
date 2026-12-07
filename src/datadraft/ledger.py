@@ -43,7 +43,7 @@ def _context(snap, *trades: TradeDelta) -> dict:
 
 def _context_for(snap, roster_ids: set) -> dict:
     pids = {p for rid in roster_ids for p in active(snap, rid)}
-    return {"season": snap.season, "scoring": snap.scoring,
+    return {"season": snap.season, "sport": snap.sport, "scoring": snap.scoring,
             "slots": starting_slots(snap.roster_positions),
             "positions": {p: sorted(positions(snap.players, p)) for p in sorted(pids)},
             "names": {p: _name(snap, p) for p in sorted(pids)}}

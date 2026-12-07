@@ -51,6 +51,7 @@ class Cell:
     source: str  # "sleeper" | "baseline" | "trailing" (K/DEF) | "none"
     availability: str = ""  # rule applied, if any
     approx: bool = False  # baseline cell under scoring keys the baseline can't produce
+    days: tuple = ()  # NBA: ((date, points), ...) per remaining game; points is their sum
 
 
 def positions(players: dict, player_id: str) -> frozenset:
@@ -387,6 +388,10 @@ def def_line(game: dict) -> dict | None:
 def project(snap, *, use_sleeper: bool = True) -> dict[int, dict[str, Cell]]:
     """{week: {player_id: Cell}} for every horizon week in the snapshot.
     use_sleeper=False is the guard-failure path: the baseline covers every cell."""
+    if snap.sport == "nba":
+        from . import nba
+
+        return nba.project(snap)
     has_nfl = "ff_opportunity" in (snap.nflverse or {})
     avail = Availability(snap)
     base = Baseline(snap, snap.current_week) if has_nfl else None
@@ -423,6 +428,10 @@ def guard(snap, matrix: dict, week: int) -> None:
     """D19: the guard set is the league's actual starters from the latest matchups who
     are still rostered, not on bye in `week`, and not ruled out. At least 90% of them
     must project above zero, and the core stat keys must be present at all."""
+    if snap.sport == "nba":
+        from . import nba
+
+        return nba.guard(snap, matrix, week)
     rows = snap.projections.get(week) or []
     seen = set()
     for row in rows:

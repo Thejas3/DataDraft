@@ -221,7 +221,7 @@ def render_finds(result) -> str:
     if result.error:
         return f"# Trade ideas: unavailable\n\n{result.error}\n"
     me = team_name(snap, f.roster_id)
-    needs = ", ".join(f.needs) or "none (every starter is at or above the league median)"
+    needs = ", ".join(f.needs) or "none"
     out = [f"# Trade ideas: {me}\n",
            f"Your weak spots: {needs}. {f.scanned} of {f.considered} candidate trades "
            f"checked in full · weeks {f.weeks[0]}-{f.weeks[-1]} · projections as of "
@@ -324,12 +324,15 @@ def cmd_leagues(args) -> int:
     if not user:
         print(f"No Sleeper user named {args.username!r}.", file=sys.stderr)
         return 1
-    season = args.season or str(client.state().data.get("season"))
-    leagues = client.leagues(user["user_id"], season).data or []
-    if not leagues:
-        print(f"{args.username} has no {season} NFL leagues.")
-    for lg in leagues:
-        print(f"{lg['league_id']}  {lg.get('name', '')}  ({lg.get('total_rosters')} teams)")
+    found = False
+    for sport in ("nfl", "nba"):
+        season = args.season or str(client.state(sport).data.get("season"))
+        for lg in client.leagues(user["user_id"], season, sport).data or []:
+            found = True
+            print(f"{lg['league_id']}  {lg.get('name', '')}  ({lg.get('total_rosters')} teams, "
+                  f"{sport.upper()} {season})")
+    if not found:
+        print(f"{args.username} has no NFL or NBA leagues this season.")
     return 0
 
 

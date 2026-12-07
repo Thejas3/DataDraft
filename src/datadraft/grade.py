@@ -101,6 +101,9 @@ def grade_row(row: dict, points_for, state: dict) -> Grade:
     if not use or not ctx or "rosters" not in use["me"]:
         g.status, g.note = "ungradable", "frozen before rosters were stored in the ledger"
         return g
+    if ctx.get("sport", "nfl") != "nfl":
+        g.note = "NBA rulings aren't graded yet (trades first: grading comes later)"
+        return g
     completed = completed_weeks(state, ctx["season"])
     weeks = [w for w in use["weeks"] if w in completed]
     g.weeks = weeks

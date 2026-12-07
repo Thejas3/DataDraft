@@ -182,8 +182,10 @@ def render(text: str, items: list[dict]) -> str:
 
 def _prompt(snap, ruling, items) -> str:
     d = ruling.delta
+    sport = ("Sport: NBA (points league; lineups are set daily, so a player's weekly "
+             "points depend on how many games he plays).\n") if snap.sport == "nba" else ""
     return (
-        f"Trade: your team sends {', '.join(player_name(snap.players, p) for p in d.trade.give)} "
+        sport + f"Trade: your team sends {', '.join(player_name(snap.players, p) for p in d.trade.give)} "
         f"to roster {d.trade.them} for "
         f"{', '.join(player_name(snap.players, p) for p in d.trade.get)}.\n"
         f"Verdict: {ruling.verdict}.\n\nEvidence bundle:\n"

@@ -14,6 +14,7 @@ from pathlib import Path
 
 API = "https://api.sleeper.app"
 PROJECTION_POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+SPORT_POSITIONS = {"nfl": PROJECTION_POSITIONS, "nba": ("PG", "SG", "SF", "PF", "C")}
 STALE_LIMIT_S = 24 * 3600  # D9: fall back to stored league state under 24 h old
 
 
@@ -110,14 +111,14 @@ class SleeperClient:
         sha = self.store.put(path, raw, fetched_at)
         return Fetched(json.loads(raw), sha, fetched_at)
 
-    def state(self) -> Fetched:
-        return self._get("/v1/state/nfl", max_age=3600)
+    def state(self, sport: str = "nfl") -> Fetched:
+        return self._get(f"/v1/state/{sport}", max_age=3600)
 
     def user(self, username: str) -> Fetched:
         return self._get(f"/v1/user/{username}", max_age=7 * 24 * 3600)
 
-    def leagues(self, user_id: str, season: str) -> Fetched:
-        return self._get(f"/v1/user/{user_id}/leagues/nfl/{season}", max_age=3600)
+    def leagues(self, user_id: str, season: str, sport: str = "nfl") -> Fetched:
+        return self._get(f"/v1/user/{user_id}/leagues/{sport}/{season}", max_age=3600)
 
     def league(self, league_id: str) -> Fetched:
         return self._get(f"/v1/league/{league_id}", max_age=self.league_max_age)
@@ -138,23 +139,26 @@ class SleeperClient:
         return self._get(f"/v1/league/{league_id}/matchups/{week}",
                          max_age=self.league_max_age if max_age == -1 else max_age)
 
-    def schedule(self, season: str) -> Fetched:
+    def schedule(self, season: str, sport: str = "nfl") -> Fetched:
         # Undocumented but public: one row per game with date, teams and status.
-        return self._get(f"/schedule/nfl/regular/{season}", max_age=3600)
+        return self._get(f"/schedule/{sport}/regular/{season}", max_age=3600)
 
-    def players(self) -> Fetched:
+    def players(self, sport: str = "nfl") -> Fetched:
         # The full dump is ~5 MB; Sleeper asks callers to fetch it at most once a day.
-        return self._get("/v1/players/nfl", max_age=24 * 3600)
+        return self._get(f"/v1/players/{sport}", max_age=24 * 3600)
 
-    def stats(self, season: str, week: int) -> Fetched:
-        """Actual weekly stat lines, same shape as projections (backtests only)."""
-        pos = "&".join(f"position[]={p}" for p in PROJECTION_POSITIONS)
-        return self._get(f"/stats/nfl/{season}/{week}?season_type=regular&{pos}", max_age=6 * 3600)
+    def stats(self, season: str, week: int, sport: str = "nfl") -> Fetched:
+        """Actual stat lines, same shape as projections (backtests and grading). NBA
+        rows are per game."""
+        pos = "&".join(f"position[]={p}" for p in SPORT_POSITIONS[sport])
+        return self._get(f"/stats/{sport}/{season}/{week}?season_type=regular&{pos}",
+                         max_age=6 * 3600)
 
-    def projections(self, season: str, week: int) -> Fetched:
-        pos = "&".join(f"position[]={p}" for p in PROJECTION_POSITIONS)
+    def projections(self, season: str, week: int, sport: str = "nfl") -> Fetched:
+        """NFL rows are per week; NBA rows are per game, each with its date."""
+        pos = "&".join(f"position[]={p}" for p in SPORT_POSITIONS[sport])
         return self._get(
-            f"/projections/nfl/{season}/{week}?season_type=regular&{pos}", max_age=12 * 3600
+            f"/projections/{sport}/{season}/{week}?season_type=regular&{pos}", max_age=12 * 3600
         )
 
 

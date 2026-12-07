@@ -1,0 +1,236 @@
+"""NBA points leagues (phase 2, trades first): per-game projections, daily lineups,
+multi-position eligibility, Sleeper-only snapshots."""
+
+import datetime as dt
+import json
+
+import pytest
+
+from test_pipeline import pg  # noqa: F401 - Postgres fixture
+
+from datadraft import nba
+from datadraft.delta import Evaluator
+from datadraft.engine import evaluate
+from datadraft.projections import project
+from datadraft.snapshot import Snapshot
+
+SLOTS = ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL", "BN", "BN", "BN"]
+TODAY = "2026-12-07"  # a Monday: week 8 runs Dec 7-13
+SCORING = {"pts": 1.0, "reb": 1.2, "ast": 1.5, "stl": 3.0, "blk": 3.0, "to": -1.0}
+TEAMS = ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF"]
+
+
+def games(team_days: dict, weeks=(8, 9)) -> list:
+    """Schedule rows; team_days: {team: weekday offsets (0 = Monday) it plays}."""
+    out = []
+    for w in weeks:
+        monday = dt.date.fromisoformat(TODAY) + dt.timedelta(days=7 * (w - 8))
+        for team, days in team_days.items():
+            for d in days:
+                out.append({"week": w, "date": (monday + dt.timedelta(days=d)).isoformat(),
+                            "home": team, "away": "ZZZ", "status": "pre_game"})
+    return out
+
+
+def league(rosters, players, team_days, *, status=None, weeks=(8, 9), settings=None):
+    """players: {pid: (positions, team, points per game)}."""
+    status = status or {}
+    sched = games(team_days, weeks)
+    pinfo = {pid: {"full_name": f"{pid} Hooper", "first_name": pid, "last_name": "Hooper",
+                   "position": pos[0], "fantasy_positions": list(pos), "team": team,
+                   "injury_status": status.get(pid), "active": True}
+             for pid, (pos, team, _) in players.items()}
+    projections = {}
+    for w in weeks:
+        rows = []
+        for g in (x for x in sched if x["week"] == w):
+            for pid, (_, team, ppg) in players.items():
+                if team == g["home"]:
+                    rows.append({"player_id": pid, "date": g["date"], "week": w, "team": team,
+                                 "stats": {"pts": ppg, "reb": 0, "ast": 0}})
+        projections[w] = rows
+    lg = {"league_id": "hoops", "sport": "nba", "season": "2026", "roster_positions": SLOTS,
+          "scoring_settings": SCORING,
+          "settings": {"type": 0, "playoff_week_start": weeks[-1] + 1, "playoff_teams": 4,
+                       "trade_deadline": 20, "trade_review_days": 0, **(settings or {})}}
+    rs = [{"roster_id": rid, "owner_id": f"u{rid}", "players": list(ps), "reserve": [],
+           "taxi": [], "starters": []} for rid, ps in rosters.items()]
+    users = [{"user_id": f"u{rid}", "display_name": f"Hoops {rid}", "metadata": {}}
+             for rid in rosters]
+    return Snapshot("2026", 8, dt.date.fromisoformat(TODAY), lg, rs, users, pinfo, projections,
+                    "2026-12-07T08:00Z", "2026-12-07T08:00Z",
+                    {"nba": json.dumps([rosters, players, team_days, status], default=str)},
+                    schedule=sched)
+
+
+def test_week_is_the_sum_of_daily_lineups():
+    # Two centers who never play the same day both start every game they play: the C
+    # slot is free on each of their days. Weekly totals would bench one of them.
+    players = {"C1": (["C"], "AAA", 30), "C2": (["C"], "BBB", 20)}
+    snap = league({1: ["C1", "C2"]}, players, {"AAA": [0, 2], "BBB": [1, 3, 5]})
+    m = project(snap)
+    assert m[8]["C1"].points == 60 and [d for d, _ in m[8]["C1"].days] == \
+        ["2026-12-07", "2026-12-09"]
+    ev = Evaluator(snap, m, (8,))
+    total, slots = ev.week(frozenset(["C1", "C2"]), 8)
+    assert total == 60 + 60  # both centers, every game
+    assert slots["C1"] in ("C", "UTIL")
+
+
+def test_same_day_overflow_benches_the_worst():
+    # Six guards on one day: eight starting slots, but only PG/SG/G/UTIL take guards.
+    players = {f"G{i}": (["PG", "SG"], "AAA", 10 + i) for i in range(6)}
+    snap = league({1: list(players)}, players, {"AAA": [2]})
+    total, _ = Evaluator(snap, project(snap), (8,)).week(frozenset(players), 8)
+    assert total == 15 + 14 + 13 + 12  # PG, SG, G, UTIL take the four best
+
+
+def test_days_before_the_trade_clears_are_left_out():
+    players = {"C1": (["C"], "AAA", 30)}
+    snap = league({1: ["C1"]}, players, {"AAA": [0, 2, 4]}, settings={"trade_review_days": 3})
+    m = project(snap)
+    assert [d for d, _ in m[8]["C1"].days] == ["2026-12-11"]  # Mon and Wed are gone
+
+
+def test_out_zeroes_this_week_and_ir_the_season():
+    players = {"A": (["C"], "AAA", 30), "B": (["C"], "AAA", 30)}
+    snap = league({1: ["A", "B"]}, players, {"AAA": [1]}, status={"A": "Out", "B": "IR"})
+    m = project(snap)
+    assert m[8]["A"].points == 0 and m[9]["A"].points == 30
+    assert m[8]["B"].points == 0 and m[9]["B"].points == 0
+
+
+def two_teams():
+    # Team 1 has three centers and no forwards; team 2 the reverse. Swapping a center
+    # for a forward helps both lineups.
+    players = {"PG1": (["PG"], "AAA", 25), "SG1": (["SG"], "AAA", 22),
+               "C1": (["C"], "AAA", 30), "C2": (["C"], "AAA", 28), "C3": (["C"], "AAA", 26),
+               "PG2": (["PG"], "BBB", 24), "SG2": (["SG"], "BBB", 21),
+               "SF2": (["SF", "PF"], "BBB", 27), "PF2": (["PF"], "BBB", 25),
+               "F2": (["SF", "PF"], "BBB", 23), "C4": (["C"], "BBB", 20)}
+    days = {"AAA": [0, 2, 4], "BBB": [0, 2, 4]}
+    return league({1: ["PG1", "SG1", "C1", "C2", "C3"],
+                   2: ["PG2", "SG2", "SF2", "PF2", "F2", "C4"]}, players, days)
+
+
+def test_trade_ruling_on_daily_lineups():
+    snap = two_teams()
+    res = evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+                   snapshot=snap, use_court=False, freeze=False)
+    d = res.ruling.delta
+    assert res.ruling.verdict in ("ACCEPT", "COUNTER")
+    assert d.me.delta > 0 and d.them.delta > 0
+    assert d.weeks[0] == 8
+
+
+def test_finder_runs_on_nba():
+    snap = two_teams()
+    res = evaluate({"type": "finder", "roster_id": 1}, snap.snapshot_id, snapshot=snap)
+    assert res.finds is not None and res.finds.picks
+    best = res.finds.picks[0]
+    assert best.delta.me.delta > 0 and best.delta.them.delta > 0
+
+
+@pytest.mark.parametrize("kind", ["waiver", "startsit", "odds"])
+def test_other_tools_say_not_yet(kind):
+    snap = two_teams()
+    res = evaluate({"type": kind, "roster_id": 1}, snap.snapshot_id, snapshot=snap)
+    assert res.ruling.verdict == "UNSUPPORTED" and "NBA" in res.error
+
+
+def test_category_leagues_are_refused():
+    snap = two_teams()
+    lg = dict(snap.league, scoring_settings={})
+    snap = Snapshot(**{**snap.__dict__, "league": lg})
+    res = evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+                   snapshot=snap, use_court=False, freeze=False)
+    assert res.ruling.verdict == "UNSUPPORTED" and "category" in res.ruling.reason
+
+
+def test_sleeper_payloads_are_trimmed_and_flattened():
+    raw = [{"week": 1, "date": "2026-10-20", "status": "complete", "game_id": "g",
+            "home": {"team": "DET", "points": 121}, "away": {"team": "MIL", "points": 113}}]
+    assert nba.flat_schedule(raw) == [{"week": 1, "date": "2026-10-20", "home": "DET",
+                                       "away": "MIL", "status": "complete", "game_id": "g"}]
+    rows = nba.trim_projections([{"player_id": 7, "date": "2026-12-07", "week": 8,
+                                  "team": "DEN", "stats": {"pts": 20}, "player": {"x": 1}},
+                                 {"player_id": 8, "week": 8}])
+    assert rows == [{"player_id": "7", "date": "2026-12-07", "week": 8, "team": "DEN",
+                     "stats": {"pts": 20}}]
+    ps = nba.trim_players({"1": {"active": True, "full_name": "A", "hashtag": "#a"},
+                           "2": {"active": False, "full_name": "B"},
+                           "3": {"active": False, "full_name": "C"}}, {"3"})
+    assert set(ps) == {"1", "3"} and "hashtag" not in ps["1"]
+
+
+def test_player_profile_counts_games():
+    from datadraft.engine import player_profile
+
+    snap = two_teams()
+    prof = player_profile(snap, "F2")
+    assert prof["projections"][0] == {"week": 8, "points": 69.0, "source": "sleeper",
+                                      "availability": "", "approx": False, "games": 3}
+    assert prof["estimated_return"] is None and prof["positions"] == ["PF", "SF"]
+
+
+def test_court_prompt_names_the_sport():
+    from datadraft import court
+
+    snap = two_teams()
+    res = evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+                   snapshot=snap, use_court=False, freeze=False)
+    items = court.bundle(snap, res.matrix, res.ruling)
+    assert court._prompt(snap, res.ruling, items).startswith("Sport: NBA")
+
+
+def test_snapshot_round_trips_through_files(tmp_path, monkeypatch):
+    from datadraft.ingest import PayloadStore
+
+    monkeypatch.setenv("DATADRAFT_HOME", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    round_trip(PayloadStore(tmp_path))
+
+
+def test_snapshot_round_trips_through_postgres(pg):
+    """No daily build: every NBA payload lives in the payload store."""
+    from datadraft import db
+
+    round_trip(db.PgPayloadStore(pg))
+
+
+def round_trip(store):
+    """A Sleeper-only NBA snapshot reloads by id with no network."""
+    from datadraft.ingest import Fetched, SleeperClient
+    from datadraft.snapshot import load_snapshot
+
+    src = two_teams()
+    client = SleeperClient(store)
+    t = 1796600000.0
+
+    def put(key, obj):  # store like a real fetch, so the snapshot reloads offline
+        return Fetched(obj, client.store.put(key, json.dumps(obj).encode(), t), t)
+
+    raw_sched = [{"week": g["week"], "date": g["date"], "status": "pre_game", "game_id": str(i),
+                  "home": {"team": g["home"]}, "away": {"team": g["away"]}}
+                 for i, g in enumerate(src.schedule)]
+    client.state = lambda sport="nfl": put("st", {"week": 8, "season": "2026"})
+    client.league = lambda lid: put("lg", src.league)
+    client.rosters = lambda lid: put("ro", src.rosters)
+    client.users = lambda lid: put("us", src.users)
+    client.players = lambda sport="nfl": Fetched(  # trimmed and stored by build_snapshot
+        {**src.players, "old": {"active": False, "full_name": "Retired"}}, "pl", t)
+    client.schedule = lambda season, sport="nfl": put("sc", raw_sched)
+    client.matchups = lambda lid, w, **kw: put(f"m{w}", [])
+    client.transactions = lambda lid, w, **kw: put(f"t{w}", [])
+    client.projections = lambda season, w, sport="nfl": Fetched(
+        [dict(r, player={"big": "blob"}) for r in src.projections.get(w, [])], f"p{w}", t)
+    snap = nba.build_snapshot(client, "hoops", client.league("hoops"),
+                              today=dt.date.fromisoformat(TODAY))
+    assert "old" not in snap.players and snap.schedule[0]["home"] == "AAA"
+    again = load_snapshot(snap.snapshot_id)
+    assert again.sport == "nba" and again.projections == snap.projections
+    a = evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+                 snapshot=snap, use_court=False, freeze=False)
+    b = evaluate({"type": "trade", "text": "C3 Hooper for F2 Hooper"}, snap.snapshot_id,
+                 use_court=False, freeze=False)
+    assert a.ruling.delta.me.delta == b.ruling.delta.me.delta

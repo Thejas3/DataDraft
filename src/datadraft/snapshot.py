@@ -53,6 +53,10 @@ class Snapshot:
         return self.league.get("settings", {})
 
     @property
+    def sport(self) -> str:
+        return self.league.get("sport") or "nfl"
+
+    @property
     def scoring(self) -> dict:
         return self.league.get("scoring_settings", {})
 
@@ -74,6 +78,11 @@ def _iso(ts: float) -> str:
 
 
 def build_snapshot(client: SleeperClient, league_id: str) -> Snapshot:
+    league = client.league(league_id)
+    if league.data and league.data.get("sport") == "nba":
+        from . import nba
+
+        return nba.build_snapshot(client, league_id, league)
     if db.enabled():
         c = db.conn()
         snap = from_build(c, current_build_id(c), client, league_id)
@@ -308,7 +317,10 @@ def load_snapshot(snapshot_id: str) -> Snapshot:
     if db.enabled():
         return _load_from_db(db.conn(), snapshot_id)
     m = json.loads((data_dir() / "snapshots" / f"{snapshot_id}.json").read_text())
-    store = PayloadStore(data_dir())
+    return _from_store(m, PayloadStore(data_dir()))
+
+
+def _from_store(m: dict, store) -> Snapshot:
     shas = m["payload_shas"]
     projections = {int(k.split(":")[1]): store.get(v) for k, v in shas.items()
                    if k.startswith("proj:")}
@@ -329,6 +341,8 @@ def _load_from_db(c, snapshot_id: str) -> Snapshot:
     m = row[0]
     shas, build_id = m["payload_shas"], m["build_id"]
     store = db.PgPayloadStore(c)
+    if not build_id:  # NBA: Sleeper-only, every payload is in the store
+        return _from_store(m, store)
     sched = c.execute("select schedule_sha from builds where build_id = %s", (build_id,)).fetchone()
     if sched is None:
         raise NoBuild(f"snapshot {snapshot_id} used build {build_id}, which has been pruned")
