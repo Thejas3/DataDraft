@@ -213,8 +213,3 @@ def guard(snap, matrix: dict, week: int) -> None:
     if missing and snap.projections.get(week):
         raise GuardError(f"Sleeper week {week} NBA projections are missing "
                          f"{', '.join(missing)}")
-
-
-def unsupported(kind: str) -> str:
-    return {"odds": "NBA playoff odds aren't supported yet (NBA covers trades, trade "
-                    "ideas, waivers and start/sit for now)"}.get(kind, "")

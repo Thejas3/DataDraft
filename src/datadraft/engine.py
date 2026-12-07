@@ -23,7 +23,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from . import court, finder, grade, ledger, nba, odds
+from . import court, finder, grade, ledger, odds
 from .decide import BAND, Ruling, StartSit, Waivers, rule, start_sit, waivers
 from .delta import Evaluator, Invalid, horizon, parse_trade, player_name, trade_from_ids
 from .lineup import unsupported_slots
@@ -238,8 +238,18 @@ def _schedule(action: dict) -> dict:
     return odds.schedule_from_matchups(action.get("schedule") or {})
 
 
+def _so_far(action: dict, snap: Snapshot) -> dict:
+    """{roster_id: points Sleeper has counted this week} (NBA odds start from these)."""
+    rows = (action.get("schedule") or {}).get(snap.current_week) or \
+        (action.get("schedule") or {}).get(str(snap.current_week)) or []
+    return {int(r["roster_id"]): float(r.get("points") or 0) for r in rows}
+
+
 def _sched_key(action: dict) -> str:
-    blob = json.dumps(_schedule(action), sort_keys=True, default=list)
+    blob = json.dumps([_schedule(action), sorted(
+        (str(r.get("roster_id")), r.get("points"))
+        for rows in (action.get("schedule") or {}).values() for r in rows or [])],
+        sort_keys=True, default=list)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
@@ -251,7 +261,7 @@ def _active_all(snap: Snapshot) -> dict:
 
 def _cached(key: tuple, snap: Snapshot, make):
     """Simulations are seeded by the snapshot, so a result is reusable for it."""
-    if not snap.build_id:
+    if not snap.build_id and snap.sport != "nba":  # NBA ids pin every payload
         return make()
     with _LOCK:
         if key in _ODDS:
@@ -266,7 +276,7 @@ def _cached(key: tuple, snap: Snapshot, make):
 
 
 def _odds(action: dict, snap: Snapshot) -> Result:
-    reason = _unsupported(snap, "") or (nba.unsupported("odds") if snap.sport == "nba" else "")
+    reason = _unsupported(snap, "")
     if reason:
         return Result(Ruling("UNSUPPORTED", reason), snap, error=reason)
     if snap.current_week >= int(snap.settings.get("playoff_week_start") or 15):
@@ -276,14 +286,14 @@ def _odds(action: dict, snap: Snapshot) -> Result:
         return Result(Ruling("INVALID"), snap, matrix, error=error)
     res = Result(Ruling("INVALID"), snap, matrix)
     res.odds = _cached(("odds", snap.snapshot_id, _sched_key(action)), snap,
-                       lambda: odds.simulate(snap, matrix, _schedule(action), _active_all(snap)))
+                       lambda: odds.simulate(snap, matrix, _schedule(action), _active_all(snap),
+                                             so_far=_so_far(action, snap)))
     res.notes = ([fallback] if fallback else []) + list(snap.warnings)
     return res
 
 
 def _roster_action(action: dict, snap: Snapshot) -> Result:
-    reason = _unsupported(snap, "") or (
-        nba.unsupported(action["type"]) if snap.sport == "nba" else "")
+    reason = _unsupported(snap, "")
     if reason:
         return Result(Ruling("UNSUPPORTED", reason), snap, error=reason)
     rid = int(action["roster_id"])
@@ -330,7 +340,7 @@ def evaluate(action: dict, snapshot_id: str, *, snapshot: Snapshot | None = None
                 ("trade-odds", snap.snapshot_id, _sched_key(action), tuple(res.ruling.delta.trade.give),
                  tuple(res.ruling.delta.trade.get)), snap,
                 lambda: odds.with_trade(snap, res.matrix, _schedule(action), _active_all(snap),
-                                        res.ruling.delta))
+                                        res.ruling.delta, so_far=_so_far(action, snap)))
         return res
     if kind != "trade":
         return _roster_action(action, snap)

@@ -141,10 +141,85 @@ def test_finder_runs_on_nba():
     assert best.delta.me.delta > 0 and best.delta.them.delta > 0
 
 
-def test_odds_say_not_yet():
-    snap = two_teams()
-    res = evaluate({"type": "odds", "schedule": {}}, snap.snapshot_id, snapshot=snap)
-    assert res.ruling.verdict == "UNSUPPORTED" and "NBA" in res.error
+def four_teams(points_so_far=None):
+    """Four NBA teams, weeks 8-9 regular season (playoffs from 10): team 1 strongest,
+    team 4 weakest. Matchups: 1v2 3v4 in week 8, 1v3 2v4 in week 9."""
+    players, rosters = {}, {}
+    for rid, ppg in ((1, 30), (2, 22), (3, 20), (4, 10)):
+        ids = [f"T{rid}{pos}" for pos in ("PG", "SG", "SF", "PF", "C")]
+        for pid, pos in zip(ids, ("PG", "SG", "SF", "PF", "C")):
+            players[pid] = ([pos], "AAA", ppg)
+        rosters[rid] = ids
+    snap = league(rosters, players, {"AAA": [0, 2, 4]},
+                  settings={"playoff_week_start": 10, "playoff_teams": 2})
+    pts = points_so_far or {}
+    schedule = {w: [{"roster_id": r, "matchup_id": m, "points": pts.get(r, 0) if w == 8 else 0}
+                    for m, pair in enumerate(pairs, 1) for r in pair]
+                for w, pairs in {8: [(1, 2), (3, 4)], 9: [(1, 3), (2, 4)]}.items()}
+    return snap, schedule
+
+
+def test_nba_odds_simulate_games():
+    snap, schedule = four_teams()
+    o = evaluate({"type": "odds", "schedule": schedule}, snap.snapshot_id, snapshot=snap).odds
+    assert o.weeks == (8, 9) and abs(sum(t.playoff for t in o.teams.values()) - 2) < 1e-9
+    assert o.teams[1].playoff > o.teams[2].playoff > o.teams[4].playoff
+    assert o.teams[1].mean_wins > 1.8 and o.teams[4].mean_wins < 0.2
+    assert not any("simulated in full" in n for n in o.notes)
+
+
+def test_points_already_scored_count():
+    # Team 4 is 400 points up in week 8 already: it wins that matchup every time.
+    base, sched = four_teams()
+    ahead, sched2 = four_teams({4: 400.0})
+    a = evaluate({"type": "odds", "schedule": sched}, base.snapshot_id, snapshot=base).odds
+    b = evaluate({"type": "odds", "schedule": sched2}, ahead.snapshot_id, snapshot=ahead).odds
+    assert a.teams[4].mean_wins < 0.2 and b.teams[4].mean_wins >= 1.0
+    assert b.teams[3].mean_wins < a.teams[3].mean_wins
+
+
+def test_daily_scores_match_a_full_lineup_and_fall_back_when_crowded():
+    import numpy as np
+
+    from datadraft import odds
+    from datadraft.lineup import starting_slots
+
+    snap, _ = four_teams()
+    m = project(snap)
+    draws = odds.Draws(snap, m, "seed", 400)
+    slots = starting_slots(snap.roster_positions)
+    roster = [f"T1{p}" for p in ("PG", "SG", "SF", "PF", "C")]
+    got = odds.daily_scores(snap, m, draws, roster, 8, slots)
+    want = sum((lambda d: d[0] * ~d[1])(draws.game(8, p, day, 30))
+               for p in roster for day, _ in m[8][p].days)
+    assert np.allclose(got, want)  # five players, eight slots: everyone present starts
+    # Four centers: only C and UTIL take them, so each day the two best present start.
+    crowd = [f"T{r}C" for r in (1, 2, 3, 4)]
+    many = odds.daily_scores(snap, m, draws, crowd, 8, slots)
+    proj = {p: m[8][p].days[0][1] for p in crowd}
+    for i in range(50):
+        exact = 0.0
+        for day, _ in m[8]["T1C"].days:
+            present = [p for p in crowd if not draws.game(8, p, day, proj[p])[1][i]]
+            best = sorted(present, key=lambda p: -proj[p])[:2]
+            exact += sum(draws.game(8, p, day, proj[p])[0][i] for p in best)
+        assert abs(many[i] - exact) < 1e-9
+
+
+def test_nba_trade_odds_wait_for_the_trade_to_clear():
+    def run(review_days):
+        snap, schedule = four_teams()
+        lg = dict(snap.league, settings=dict(snap.settings, trade_review_days=review_days))
+        snap = Snapshot(**{**snap.__dict__, "league": lg,  # a new id: odds are cached by it
+                           "payload_shas": {"nba": f"review{review_days}"}})
+        res = evaluate({"type": "trade-odds", "text": "T2PG Hooper for T4PG Hooper",
+                        "schedule": schedule}, snap.snapshot_id, snapshot=snap)
+        to = res.trade_odds
+        assert to.me == 2 and abs(sum(t.playoff for t in to.after.teams.values()) - 2) < 1e-9
+        return to.after.teams[2].mean_wins - to.before.teams[2].mean_wins
+
+    now, later = run(0), run(5)  # later: clears Saturday, after week 8's games
+    assert now < later < 0  # team 2 still loses ground, but only from week 9
 
 
 def free_agents():

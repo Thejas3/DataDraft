@@ -282,8 +282,11 @@ def render_trade_odds(result) -> str:
         b, a = to.before.teams[rid].playoff, to.after.teams[rid].playoff
         out.append(f"| {team_name(snap, rid)} | {_pct(b)} | **{_pct(a)}** | "
                    f"{(a - b) * 100:+.0f} pts |")
-    out.append(f"\nSame {to.before.sims:,} simulated seasons both ways; injuries are drawn "
-               "at position base rates, so bench depth counts.")
+    absences = ("players miss single games at a base rate, and the old rosters play "
+                "until the trade clears" if snap.sport == "nba"
+                else "injuries are drawn at position base rates")
+    out.append(f"\nSame {to.before.sims:,} simulated seasons both ways; {absences}, so bench "
+               "depth counts.")
     for n in to.before.notes:
         out.append(f"\n> {n}")
     return "\n".join(out) + "\n"
