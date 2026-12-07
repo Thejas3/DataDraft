@@ -5,7 +5,8 @@ import pytest
 
 from conftest import nfl_frames, replace, synthetic
 from datadraft.engine import evaluate
-from datadraft.projections import (Availability, body_category, def_line, injury_k, project)
+from datadraft.projections import (SLEEPER_MULT, Availability, body_category, def_line, injury_k,
+                                   multiplier, project)
 
 # Sleeper projects WR1 only; WR9 has no Sleeper row, so the baseline must cover it.
 ROSTERS = {1: ["QB1", "RB1", "RB2", "WR1", "WR2", "TE1", "WR9"],
@@ -74,22 +75,23 @@ def test_te_premium_comes_from_receptions():
     assert project(snap)[9]["TE1"].points == 7.5
 
 
-def test_questionable_discounts_baseline_cells_but_not_sleeper_cells():
+def test_questionable_discounts_baseline_and_sleeper_cells():
+    # Open Question 2: Sleeper doesn't price the chance a Questionable player sits.
     snap = world(status={"WR9": "Questionable", "WR1": "Questionable"},
                  opportunity=wr9_games(range(1, 9)))
     m = project(snap)
-    assert m[9]["WR9"].points == round(9.0 * 0.85, 2)
+    assert m[9]["WR9"].points == round(9.0 * 0.66, 2)  # baseline cell
     assert m[10]["WR9"].points == 9.0  # future weeks are 1.0
-    assert (m[9]["WR1"].points, m[9]["WR1"].availability) == (10.0, "")
+    assert (m[9]["WR1"].points, m[9]["WR1"].availability) == (6.7, "Questionable: x0.67")
 
 
-def test_late_designation_does_discount_a_sleeper_cell():
-    snap = world(status={"WR1": "Doubtful"}, extra={"WR1": {"status_since": "2026-11-02"}})
-    old = 1793000000000  # 2026-10-26, before the designation
-    snap = replace(snap, projections={w: [dict(r, last_modified=old) for r in rows]
-                                      for w, rows in snap.projections.items()})
+def test_doubtful_is_nearly_out_and_multipliers_fall_back_to_all():
+    snap = world(status={"WR1": "Doubtful"})
     c = project(snap)[9]["WR1"]
-    assert (c.points, c.availability) == (2.5, "Doubtful: x0.25 (late designation)")
+    assert (c.points, c.availability) == (0.2, "Doubtful: x0.02")
+    assert multiplier("Questionable", "K", "sleeper") == SLEEPER_MULT["Questionable"]["ALL"]
+    assert multiplier("Questionable", "QB", "baseline") < multiplier("Questionable", "WR",
+                                                                      "baseline")
 
 
 def test_out_extends_for_k_games_by_body_part():

@@ -120,7 +120,7 @@ def _trade(snap, d) -> dict:
 # D28: one line under the verdict shows the most severe caveat, in this fixed order.
 CAVEAT_ORDER = (("rosters as of", "stale_rosters"), ("data is stale", "stale_build"),
                 ("approx. scoring", "approx_scoring"), ("depth-as-insurance", "depth"),
-                ("late designation", "late_designation"))
+                ("injury designation", "designation"))
 
 
 def caveats(result) -> list[dict]:
@@ -132,9 +132,11 @@ def caveats(result) -> list[dict]:
         if any(c is not None and c.approx for c in cells):
             notes.append("Approx. scoring: some weeks use the nflverse baseline, which can't "
                          "produce every stat your league scores.")
-        if any(c is not None and "late designation" in c.availability for c in cells):
-            notes.append("Late designation: an injury designation arrived after Sleeper's "
-                         "last projection update, so it was applied on top.")
+        if any(c is not None and c.availability.startswith(("Questionable", "Doubtful"))
+               for c in cells):
+            notes.append("Injury designation: this week's Questionable and Doubtful players "
+                         "are cut to the share of points such players have scored since 2019 "
+                         "(Questionable about two-thirds, Doubtful almost none).")
     out = []
     for text in dict.fromkeys(notes):
         low = text.lower()

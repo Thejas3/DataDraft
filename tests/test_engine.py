@@ -49,7 +49,8 @@ def test_recorded_league_regression(recorded):
     res = run(recorded, RECORDED_TRADE)
     d = res.ruling.delta
     assert d.weeks == tuple(range(8, 18))
-    assert (res.ruling.verdict, d.me.delta, d.them.delta) == ("REJECT", -1.54, 0.86)
+    # Week 8's Questionable players count at the measured multipliers (Open Question 2)
+    assert (res.ruling.verdict, d.me.delta, d.them.delta) == ("REJECT", -1.19, 0.84)
     assert run(recorded, RECORDED_TRADE).ruling.delta.me.per_week == d.me.per_week  # deterministic
 
 

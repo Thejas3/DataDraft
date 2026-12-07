@@ -22,7 +22,20 @@ HARD_OUT = {"Out", "IR", "PUP", "Sus", "NA", "DNR"}
 REQUIRED_KEYS = ("pass_yd", "rush_yd", "rec_yd", "rec")
 GUARD_MIN_SHARE = 0.9
 
-QUESTIONABLE, DOUBTFUL = 0.85, 0.25  # §5 priors; calibrated under Open Question 2
+# §5 Questionable/Doubtful multipliers (Open Question 2), measured by `datadraft calibrate
+# --availability` on 2019-2025: Questionable players played 72% of the time (healthy
+# ones 96%) and scored less when they did; Doubtful players almost never played.
+# Baseline cells start from a healthy expectation. Sleeper's projection trims a
+# Questionable player only ~5% and doesn't price the chance he sits, so its cells get
+# the multiplier too, slightly gentler. Keys are positions; "ALL" covers the rest.
+BASELINE_MULT = {
+    "Questionable": {"ALL": 0.65, "QB": 0.54, "RB": 0.67, "WR": 0.66, "TE": 0.68},
+    "Doubtful": {"ALL": 0.02},  # 3 of 172 played
+}
+SLEEPER_MULT = {
+    "Questionable": {"ALL": 0.68, "QB": 0.52, "RB": 0.70, "WR": 0.67, "TE": 0.69},
+    "Doubtful": {"ALL": 0.02},
+}
 IR_MIN_GAMES = 4  # NFL minimum stay on IR or PUP
 MIN_CASES = 20  # §5: designation-specific k needs at least this many cases
 TRAIL_GAMES = 4
@@ -203,13 +216,14 @@ class Availability:
             return 0.0, f"{status}: typical absence of {a.k} games" if a.k else f"{status}"
         if week != self.snap.current_week or status not in ("Questionable", "Doubtful"):
             return 1.0, ""
-        mult = QUESTIONABLE if status == "Questionable" else DOUBTFUL
-        if source != "sleeper":
-            return mult, f"{status}: x{mult}"
-        since = info.get("status_since")  # 'YYYY-MM-DD' from the status archive
-        if since and last_modified and since > _day(last_modified):
-            return mult, f"{status}: x{mult} (late designation)"
-        return 1.0, ""
+        pos = next(iter(sorted(positions(self.snap.players, pid))), "")
+        mult = multiplier(status, pos, source)
+        return mult, f"{status}: x{mult}"
+
+
+def multiplier(status: str, pos: str, source: str) -> float:
+    table = (SLEEPER_MULT if source == "sleeper" else BASELINE_MULT).get(status, {})
+    return table.get(pos, table.get("ALL", 1.0))
 
 
 def _day(ms) -> str:

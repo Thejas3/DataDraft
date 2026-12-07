@@ -100,3 +100,40 @@ def test_absence_grows_with_weeks_ahead_in_the_simulation():
 
 def test_nba_spread_tightens_for_big_projections():
     assert odds.nba_spread(10) > odds.nba_spread(30) > odds.nba_spread(60)
+
+
+def test_availability_multipliers_from_injury_reports():
+    """Two healthy WRs who always play and score their average; a Questionable WR who
+    sits once and plays once at half his average; a Doubtful WR who sits."""
+    weeks = range(1, 5)
+    names = {"H1": "G1", "H2": "G2", "Q": "G3", "D": "G4"}
+    rosters = [{"gsis_id": g, "sleeper_id": p, "week": w, "status": "ACT", "position": "WR"}
+               for p, g in names.items() for w in weeks]
+    injuries = [{"gsis_id": "G3", "week": 3, "report_status": "Questionable"},
+                {"gsis_id": "G3", "week": 4, "report_status": "Questionable"},
+                {"gsis_id": "G4", "week": 3, "report_status": "Doubtful"},
+                {"gsis_id": "G4", "week": 4, "report_status": "Doubtful"}]
+
+    def pts(pid, w):
+        if w < 3:
+            return 10.0
+        return {"Q": 5.0 if w == 4 else None, "D": None}.get(pid, 10.0)
+
+    data = {}
+    for w in weeks:
+        stats = [{"player_id": p, "stats": {"gp": 1, "pts_half_ppr": pts(p, w)}}
+                 for p in names if pts(p, w) is not None]
+        proj = [{"player_id": p, "stats": {"pts_half_ppr": 10.0 if p != "Q" else 9.0}}
+                for p in names if pts(p, w) is not None]
+        data[("2024", w, "nfl")] = (proj, stats)
+    client = History(data, {"season": "2026", "week": 1, "season_type": "regular"})
+    av = calibrate.availability(client, [2024], tables=lambda s: (injuries, rosters))
+    q, d = av.groups[("Questionable", "WR")], av.groups[("Doubtful", "WR")]
+    assert (q.n, q.played, d.n, d.played) == (2, 1, 2, 0)
+    assert av.baseline_mult("Questionable") == 0.25  # 5 of 20 expected points
+    assert abs(av.sleeper_trim("Questionable") - 0.9) < 1e-9  # Sleeper cut him to 9
+    # plays half as often; scores 5 of Sleeper's 9 vs healthy 10 of 10
+    assert abs(av.sleeper_mult("Questionable") - 0.5 * 5 / 9) < 1e-9
+    assert av.baseline_mult("Doubtful") == 0.0
+    text = calibrate.render_availability(av)
+    assert "SLEEPER_MULT = {" in text and "| Questionable | ALL | 2 | 50% |" in text

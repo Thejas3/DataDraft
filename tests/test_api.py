@@ -128,7 +128,7 @@ def test_ruling_then_progressive_court_then_public_page(world):
     t = logged_in(world, court_client=fake)
     r = t.post("/api/leagues/fixture/rulings", json=trade_body(world["raw"])).json()
     assert (r["verdict"], r["trade"]["me"]["delta"], r["trade"]["them"]["delta"]) == \
-        ("REJECT", -1.54, 0.86)  # the pinned regression numbers
+        ("REJECT", -1.19, 0.84)  # the pinned regression numbers
     assert len(r["slug"]) >= 22 and r["court_pending"] and fake.sent == []
     court = t.post(f"/api/rulings/{r['slug']}/court").json()
     assert court["for"][0]["evidence"][0]["id"] == "E2"
@@ -182,7 +182,7 @@ def test_spend_cap_keeps_numbers_and_withholds_arguments(world):
     r = t.post("/api/leagues/fixture/rulings", json=trade_body(world["raw"])).json()
     court = t.post(f"/api/rulings/{r['slug']}/court").json()
     assert fake.sent == [] and "spend cap" in court["notice"] and court["for"] == []
-    assert r["trade"]["me"]["delta"] == -1.54
+    assert r["trade"]["me"]["delta"] == -1.19
 
 
 def test_spend_is_recorded_and_counts_against_the_day(world):
@@ -300,7 +300,7 @@ def test_discord_commands_answer_through_the_engine(world):
     trade = command("trade", trade=", ".join(TRADE_NAMES[:2]) + " for " + TRADE_NAMES[2])
     e = trade["embeds"][0]
     assert e["title"] == "✕ REJECT" and e["url"].startswith("https://dd.example/c/")
-    assert e["fields"][0]["value"] == "−1.5 pts/wk"  # the pinned -1.54
+    assert e["fields"][0]["value"] == "−1.2 pts/wk"  # the pinned -1.19
     slug = e["url"].rsplit("/", 1)[1]
     assert app_client(world).get(f"/api/public/rulings/{slug}").json()["verdict"] == "REJECT"
 

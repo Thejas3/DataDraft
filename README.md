@@ -90,6 +90,12 @@ baseline covers every cell and the ruling says so. Injured players are zeroed fo
 the typical absence for their body part, learned from injury reports since 2015, and
 IR players for at least the rest of the 4-game minimum.
 
+In either mode, this week's Questionable players count at about two-thirds of their
+projection (about half for QBs, half of whom sit) and Doubtful players at 2%: the share
+of points such players actually scored from 2019 to 2025. Sleeper's own projections
+barely discount a Questionable player, so the cut applies to them too.
+`datadraft calibrate --availability` re-measures it.
+
 A build is published only after it passes validation, and the previous build stays
 current if a day fails. The last 14 builds are kept. Projections older than 30 h show a
 stale notice. `.github/workflows/daily.yml` runs the pipeline on a schedule; it needs

@@ -12,6 +12,7 @@ With DATABASE_URL set (Milestone 2), rulings sit on the daily build in Postgres:
   datadraft compare <league_id> [--weeks 6-8]   backtest Sleeper vs the baseline
   datadraft calibrate [--sport nba] [--season 2025 ...] [--league ID]
                                          measure the playoff-odds priors
+  datadraft calibrate --availability     measure the Questionable/Doubtful multipliers
   datadraft serve [--port 8000]          the HTTP API (needs DATADRAFT_PASSPHRASE/SECRET)
 
 "A, B for C" means you send A and B and receive C. Your team is whichever roster holds
@@ -453,6 +454,7 @@ def cmd_compare(args) -> int:
 
 
 def cmd_calibrate(args) -> int:
+    from .calibrate import availability, render_availability
     from .calibrate import render as render_calibration
     from .calibrate import run
 
@@ -466,6 +468,10 @@ def cmd_calibrate(args) -> int:
                 return 1
             scoring = league.get("scoring_settings")
             args.sport = league.get("sport") or args.sport
+        if args.availability:
+            seasons = args.season or list(range(2019, int(client.state().data["season"])))
+            print(render_availability(availability(client, seasons, scoring)))
+            return 0
         seasons = args.season or [str(int(client.state(args.sport).data["season"]) - 1),
                                   str(client.state(args.sport).data["season"])]
         print(render_calibration(run(client, args.sport, seasons, scoring)))
@@ -586,6 +592,9 @@ def main(argv=None) -> int:
     ca.add_argument("--sport", choices=["nfl", "nba"], default="nfl")
     ca.add_argument("--season", action="append",
                     help="season (repeatable; default: last season and this one)")
+    ca.add_argument("--availability", action="store_true",
+                    help="NFL Questionable/Doubtful multipliers from nflverse injury reports "
+                         "(default seasons 2019 to last season)")
     ca.add_argument("--league", help="score with this league's settings (default half-PPR "
                                      "for NFL, Sleeper's default points for NBA)")
     ca.set_defaults(func=cmd_calibrate)
