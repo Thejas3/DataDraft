@@ -469,7 +469,13 @@ def render_grades(rep) -> str:
     out.append("\nProjected and actual are your lineup change in pts/week over the finished "
                "weeks, using hindsight-best lineups on both rosters.\n")
     out.append("## Band calibration\n")
-    if rep.suggested_band is None:
+    if len(rep.by_sport) > 1:
+        out.append(f"Current band ±{rep.band:.1f} pts/week. {rep.calibration_note}:\n")
+        for sport, (suggested, _, _, note) in sorted(rep.by_sport.items()):
+            out.append(f"- {sport.upper()}: " + (
+                f"not enough data ({note})" if suggested is None else
+                f"the data suggests ±{suggested:.1f} ({note})"))
+    elif rep.suggested_band is None:
         out.append(f"Current band ±{rep.band:.1f} pts/week. Not enough data: "
                    f"{rep.calibration_note}.")
     else:

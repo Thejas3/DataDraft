@@ -15,7 +15,8 @@ NBA rulings are graded the way they were made: each completed game day gets its 
 hindsight-optimal lineup from that day's actual stat lines, from the day the trade
 would have cleared (stored with the ruling) on.
 
-Calibration ignores right/wrong. It takes the per-week error (realized - projected) of
+Calibration ignores right/wrong, and runs per sport: an NBA week's error is several
+times an NFL week's, so one band for both would fit neither. It takes the per-week error (realized - projected) of
 every graded ruling and suggests a band equal to that error's standard error at the
 typical number of graded weeks: a delta smaller than that is inside the engine's noise.
 """
@@ -50,6 +51,7 @@ class Grade:
     errors: list = field(default_factory=list)  # per week: realized - projected (mine)
     correct: bool | None = None
     note: str = ""
+    sport: str = "nfl"
 
 
 @dataclass
@@ -62,6 +64,7 @@ class Report:
     error_sd: float | None  # per-week error standard deviation
     typical_weeks: int | None
     calibration_note: str
+    by_sport: dict = field(default_factory=dict)  # sport -> (band, sd, weeks, note)
 
     @property
     def accuracy(self) -> float | None:
@@ -121,7 +124,8 @@ def grade_row(row: dict, points_for, state: dict, nba: tuple | None = None) -> G
     names = (row.get("context") or {}).get("names") or {}
     g = Grade(row["key"], row["verdict"], row["frozen_at"],
               [names.get(p, p) for p in t.get("give", [])],
-              [names.get(p, p) for p in t.get("get", [])], "not graded")
+              [names.get(p, p) for p in t.get("get", [])], "not graded",
+              sport=(row.get("context") or {}).get("sport", "nfl"))
     if row["verdict"] not in GRADED + ("TOSS-UP",) or not t:
         g.note = "INVALID and unsupported rulings aren't graded"
         return g
@@ -187,9 +191,15 @@ def grade_all(rows: list, points_for, state: dict, nba: tuple | None = None) -> 
     grades = [grade_row(r, points_for, state, nba) for r in rows]
     scored = [g for g in grades if g.correct is not None]
     band = rows[-1]["band"] if rows else 0.0
-    suggested, sd, n, note = calibrate(grades)
+    sports = sorted({g.sport for g in grades}) or ["nfl"]
+    by_sport = {sp: calibrate([g for g in grades if g.sport == sp]) for sp in sports}
+    if len(sports) == 1:
+        suggested, sd, n, note = by_sport[sports[0]]
+    else:
+        suggested, sd, n = None, None, None
+        note = f"{' and '.join(s.upper() for s in sports)} rulings are calibrated separately"
     return Report(grades, sum(g.correct for g in scored), len(scored), band, suggested, sd,
-                  n, note)
+                  n, note, by_sport)
 
 
 def stats_source(client, sport: str = "nfl"):

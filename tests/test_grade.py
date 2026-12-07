@@ -138,3 +138,34 @@ def _row(verdict):
     freeze("RB2 Player for RB3 Player")
     (row,) = ledger.rows()
     return {**row, "verdict": verdict}
+
+
+def test_calibration_runs_per_sport():
+    def row(i, sport, err):
+        week = {"per_week": {"1": 0.0}, "rosters": {"with": ["A"], "without": []}}
+        return {"key": f"k{i}", "verdict": "ACCEPT", "frozen_at": 0, "band": 1.0,
+                "trade": {"give": [], "get": ["A"], "weeks": [1, 2, 3, 4],
+                          "me": {**week, "per_week": {str(w): 0.0 for w in (1, 2, 3, 4)}},
+                          "them": {**week, "per_week": {str(w): 0.0 for w in (1, 2, 3, 4)}}},
+                "context": {"season": "2026", "sport": sport, "scoring": {},
+                            "slots": ["UTIL"] if sport == "nba" else ["FLEX"],
+                            "positions": {"A": ["C"] if sport == "nba" else ["RB"]},
+                            "names": {}}}
+
+    nfl = [row(i, "nfl", 0) for i in range(5)]
+    nba = [row(i + 5, "nba", 0) for i in range(5)]
+    state = {"season": "2026", "week": 5}
+    # NFL weeks swing by a few points; NBA weeks by tens (three or four games each).
+    nfl_pts = iter([2, 4, 1, 5, 3, 6, 2, 4, 3, 1, 5, 2, 4, 6, 1, 3, 2, 5, 4, 3])
+    nba_pts = iter([30, 60, 10, 80, 40, 70, 20, 50, 90, 15, 35, 65, 25, 75, 45, 55, 5,
+                    85, 40, 60])
+    rep = grade.grade_all(nfl + nba, lambda s, w, sc: {"A": float(next(nfl_pts))}, state,
+                          (lambda s, w, sc: {"A": {"2026-12-01": float(next(nba_pts))}},
+                           state))
+    assert rep.suggested_band is None and "calibrated separately" in rep.calibration_note
+    nfl_band, nba_band = rep.by_sport["nfl"][0], rep.by_sport["nba"][0]
+    assert nfl_band is not None and nba_band > 5 * nfl_band
+    assert "- NBA: the data suggests" in render_grades(rep)
+    # One sport alone keeps the single top-level suggestion.
+    only = grade.grade_all(nfl, lambda s, w, sc: {"A": 3.0}, state)
+    assert set(only.by_sport) == {"nfl"} and only.calibration_note == only.by_sport["nfl"][3]
