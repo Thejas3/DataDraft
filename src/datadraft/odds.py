@@ -15,7 +15,10 @@ without-trade runs see identical player outcomes and their difference is precise
 SPREAD and ABSENCE are measured, not guessed: `datadraft calibrate` (calibrate.py)
 compares Sleeper's past projections with what happened. Absence grows with how far
 ahead a game is (a player healthy today is likelier to miss week 8 than week 1), so
-ABSENCE holds (weeks ahead, rate) points, read with linear interpolation.
+ABSENCE holds (weeks ahead, rate) points, read with linear interpolation. A player
+Questionable or Doubtful this week is the exception: his projection is already cut for
+the designation (projections.py), so instead of a random absence on top he sits at his
+designation's measured odds and otherwise plays around projection / those odds.
 
 NBA leagues simulate every game rather than every week: each game's score is drawn
 around its projection (NBA_SPREAD, tighter for bigger projections), a player can miss
@@ -34,7 +37,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .lineup import NESTED_ORDER, SLOT_ELIGIBILITY, Candidate, optimal, starting_slots
-from .projections import cell, positions
+from .projections import cell, designation, play_share, positions
 
 SIMS = 2000
 # Measured by `datadraft calibrate` on 2025 + 2026 weeks 1-12 (NFL, half-PPR) and the
@@ -149,9 +152,17 @@ class Draws:
     def get(self, week: int, pid: str) -> tuple[np.ndarray, np.ndarray]:
         key = (week, pid)
         if key not in self._cache:
-            mu = cell(self.matrix, week, pid).points
+            c = cell(self.matrix, week, pid)
+            mu = c.points
             rng = _stream(self.seed, week, pid)
             pos = _pos(self.snap, pid)
+            status = designation(c)
+            plays = play_share(status, pos) if status else 1.0
+            if status:
+                # The projection already carries the designation's discount: he sits
+                # with its measured odds instead, and plays around projection / odds,
+                # so his expected points stay the projection's.
+                mu = mu / plays if plays > 0 else 0.0
             if mu > 0:
                 cv = SPREAD.get(pos, DEFAULT_SPREAD)
                 k = 1 / cv ** 2
@@ -159,7 +170,8 @@ class Draws:
             else:
                 pts = np.zeros(self.n)
             ahead = max(1, week - self.first + 1)
-            absent = rng.random(self.n) < interp(ABSENCE.get(pos, DEFAULT_ABSENCE), ahead)
+            rate = 1 - plays if status else interp(ABSENCE.get(pos, DEFAULT_ABSENCE), ahead)
+            absent = rng.random(self.n) < rate
             self._cache[key] = (pts, absent)
         return self._cache[key]
 

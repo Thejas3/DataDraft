@@ -140,3 +140,26 @@ def test_vectorized_lineups_match_the_exact_solver():
         _, lineup = optimal(cands, slots)
         exact = sum(draws.get(9, p)[0][i] for p in lineup if not draws.get(9, p)[1][i])
         assert abs(fast[i] - exact) < 1e-9
+
+
+def test_designated_players_sit_at_measured_odds_instead_of_twice():
+    """A Questionable WR's projection already carries his discount: the simulation makes
+    him sit at the measured rate (no extra random absence) and keeps his expected points."""
+    from datadraft.projections import PLAY_SHARE
+
+    snap = synthetic({1: ["WR1", "WR2"]}, {"WR1": 10, "WR2": 10}, weeks=(9, 10),
+                     status={"WR1": "Questionable"})
+    m = project(snap)
+    q = m[9]["WR1"]
+    assert q.availability.startswith("Questionable") and q.points < 10
+    d = odds.Draws(snap, m, "seed", 20000)
+    pts, out = d.get(9, "WR1")
+    share = PLAY_SHARE["Questionable"]["WR"]
+    assert abs(out.mean() - (1 - share)) < 0.01
+    assert abs((pts * ~out).mean() - q.points) / q.points < 0.03  # same expected points
+    # next week he's undesignated: the ordinary horizon-based absence again
+    _, out10 = d.get(10, "WR1")
+    assert out10.mean() < 0.2
+    # an undesignated teammate this week keeps the ordinary absence rate
+    _, out2 = d.get(9, "WR2")
+    assert abs(out2.mean() - odds.interp(odds.ABSENCE["WR"], 1)) < 0.01

@@ -134,6 +134,7 @@ def test_availability_multipliers_from_injury_reports():
     assert abs(av.sleeper_trim("Questionable") - 0.9) < 1e-9  # Sleeper cut him to 9
     # plays half as often; scores 5 of Sleeper's 9 vs healthy 10 of 10
     assert abs(av.sleeper_mult("Questionable") - 0.5 * 5 / 9) < 1e-9
+    assert av.play_share("Questionable") == 0.5 and av.play_share("Doubtful") == 0.0
     assert av.baseline_mult("Doubtful") == 0.0
     text = calibrate.render_availability(av)
     assert "SLEEPER_MULT = {" in text and "| Questionable | ALL | 2 | 50% |" in text

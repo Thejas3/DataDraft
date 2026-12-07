@@ -36,6 +36,13 @@ SLEEPER_MULT = {
     "Questionable": {"ALL": 0.68, "QB": 0.52, "RB": 0.70, "WR": 0.67, "TE": 0.69},
     "Doubtful": {"ALL": 0.02},
 }
+# How often they played, relative to healthy players. The playoff odds use it to make a
+# designated player sit outright (so bench depth can cover him) instead of drawing a
+# random absence on top of an already-discounted projection.
+PLAY_SHARE = {
+    "Questionable": {"ALL": 0.74, "QB": 0.58, "RB": 0.70, "WR": 0.78, "TE": 0.81},
+    "Doubtful": {"ALL": 0.02},
+}
 IR_MIN_GAMES = 4  # NFL minimum stay on IR or PUP
 MIN_CASES = 20  # §5: designation-specific k needs at least this many cases
 TRAIL_GAMES = 4
@@ -222,8 +229,22 @@ class Availability:
 
 
 def multiplier(status: str, pos: str, source: str) -> float:
-    table = (SLEEPER_MULT if source == "sleeper" else BASELINE_MULT).get(status, {})
+    return _lookup(SLEEPER_MULT if source == "sleeper" else BASELINE_MULT, status, pos)
+
+
+def play_share(status: str, pos: str) -> float:
+    return _lookup(PLAY_SHARE, status, pos)
+
+
+def _lookup(tables: dict, status: str, pos: str) -> float:
+    table = tables.get(status, {})
     return table.get(pos, table.get("ALL", 1.0))
+
+
+def designation(c: Cell) -> str | None:
+    """'Questionable' or 'Doubtful' when that multiplier was applied to this cell."""
+    status = c.availability.split(":", 1)[0]
+    return status if status in ("Questionable", "Doubtful") else None
 
 
 def _day(ms) -> str:

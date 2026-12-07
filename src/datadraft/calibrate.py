@@ -321,6 +321,13 @@ class Availability:
             return 0.0
         return (g.actual / g.trail) / (h.actual / h.trail)
 
+    def play_share(self, status: str, pos: str = "ALL") -> float:
+        """How often players with this status played, relative to healthy players."""
+        g, h = self.groups.get((status, pos)), self.groups.get(("Healthy", pos))
+        if not g or not g.n or not h or not h.played:
+            return 0.0
+        return g.play_rate / h.play_rate
+
     def sleeper_trim(self, status: str, pos: str = "ALL") -> float:
         """How much Sleeper's final projection already cuts players with this status
         who went on to play, relative to healthy players (1.0 = no cut)."""
@@ -440,7 +447,8 @@ def render_availability(av: Availability) -> str:
 
 def suggest_availability(av: Availability, min_cases: int = 100) -> str:
     lines = []
-    for name, fn in (("BASELINE_MULT", av.baseline_mult), ("SLEEPER_MULT", av.sleeper_mult)):
+    for name, fn in (("BASELINE_MULT", av.baseline_mult), ("SLEEPER_MULT", av.sleeper_mult),
+                     ("PLAY_SHARE", av.play_share)):
         lines.append(f"{name} = {{")
         for st in ("Questionable", "Doubtful"):
             parts = [f'"ALL": {fn(st):.2f}']
