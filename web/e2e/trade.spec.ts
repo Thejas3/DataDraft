@@ -60,7 +60,9 @@ test("paste a trade, get a ruling with cited arguments, share the card", async (
   await page.goto("/court");
   await page.getByRole("link", { name: "See how they graded →" }).click();
   await expect(page.getByRole("heading", { name: "Receipts" })).toBeVisible();
-  const row = page.getByRole("list", { name: "Saved rulings" }).getByRole("listitem").first();
+  // The other device may already have saved an idea's ruling, so find this trade's row.
+  const row = page.getByRole("list", { name: "Saved rulings" }).getByRole("listitem")
+    .filter({ hasText: "MarShawn Lloyd" }).first();
   await expect(row).toContainText("Reject");
   await expect(row).toContainText("0 of 4 weeks played");
   // Desktop and phone share one server, and the same trade on the same snapshot is one
