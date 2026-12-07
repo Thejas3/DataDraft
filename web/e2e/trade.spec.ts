@@ -63,8 +63,11 @@ test("paste a trade, get a ruling with cited arguments, share the card", async (
   const row = page.getByRole("list", { name: "Saved rulings" }).getByRole("listitem").first();
   await expect(row).toContainText("Reject");
   await expect(row).toContainText("0 of 4 weeks played");
+  // Desktop and phone share one server, and the same trade on the same snapshot is one
+  // ledger entry, so the row links to whichever of the two rulings was saved last.
   await row.getByRole("link", { name: /MarShawn Lloyd/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/court/r/${slug}`));
+  await expect(page).toHaveURL(/\/court\/r\//);
+  await expect(page.getByRole("img", { name: "Verdict: Reject" })).toBeVisible();
   await page.goto("/court/receipts");
   await page.screenshot({ path: info.outputPath("receipts.png"), fullPage: true });
 });
