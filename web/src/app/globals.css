@@ -73,7 +73,7 @@ footer.site { border-top: 1px solid var(--hairline); padding: var(--s4) 0; font-
 
 @media (max-width: 767px) {
   nav.tabs, .top .league { display: none; }
-  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; border-top: 1px solid var(--hairline); background: var(--surface); }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; border-top: 1px solid var(--hairline); background: var(--surface); }
   .tabbar a { text-align: center; min-height: 56px; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--slate); text-decoration: none; }
   .tabbar a[aria-current="page"] { box-shadow: inset 0 2px 0 var(--gold); color: var(--ink); }
   main { padding-bottom: 96px; }
@@ -197,3 +197,19 @@ table.grid td.num, table.grid th.num { text-align: right; }
 .vword { color: var(--v); }
 .tag-right { color: var(--gain); border-color: currentColor; }
 .tag-wrong { color: var(--loss); border-color: currentColor; }
+
+/* Playoff odds */
+.odds-panel { margin-top: var(--s5); background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--s4); border-top: 4px solid var(--gold); }
+.odds-panel h3 { margin: 0; text-transform: uppercase; }
+.odds-delta { font-size: 40px; }
+.odds-table { width: 100%; border-collapse: collapse; margin-top: var(--s4); font-variant-numeric: tabular-nums; }
+.odds-table th, .odds-table td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--hairline); }
+.odds-table th:first-child { text-align: left; font-weight: 600; }
+.odds-table thead th { font: 600 14px var(--body); color: var(--slate); }
+.odds-table tr.mine th { box-shadow: inset 3px 0 0 var(--gold); padding-left: 12px; }
+.odds-table tr.cutline td, .odds-table tr.cutline th { border-bottom: 2px solid var(--gold); }
+.odds-table .bar { display: inline-block; width: 64px; height: 6px; margin-left: 10px; background: var(--hairline); border-radius: 3px; vertical-align: middle; overflow: hidden; }
+.odds-table .bar span { display: block; height: 100%; background: var(--navy); }
+@media (max-width: 640px) {
+  .odds-table .bar, .odds-table th:nth-child(3), .odds-table td:nth-child(3) { display: none; }
+}

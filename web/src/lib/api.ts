@@ -122,3 +122,12 @@ export type Receipts = {
   min_weeks: number;
   grades: Grade[];
 };
+
+export type TeamOdds = { roster_id: number; team: string; wins: number; mean_wins: number;
+                         playoff: number; top_seed: number };
+export type LeagueOdds = { weeks: number[]; sims: number; playoff_teams: number; teams: TeamOdds[];
+                           notes: string[]; error?: string };
+export type TradeOddsOut = {
+  weeks: number[]; sims: number; playoff_teams: number; notes: string[]; error?: string;
+  sides: { side: "me" | "them"; before: TeamOdds; after: TeamOdds; change: number }[];
+};

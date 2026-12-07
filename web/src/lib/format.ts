@@ -40,3 +40,18 @@ export function when(iso: string | null | undefined): string {
 export function pos(p: { positions: string[] }): string {
   return p.positions.join("/") || "—";
 }
+
+/** Probability as a whole percent; never claims certainty it doesn't have. */
+export function pct(p: number): string {
+  if (p <= 0) return "0%";
+  if (p >= 1) return "100%";
+  if (p < 0.005) return "<1%";
+  if (p > 0.995) return ">99%";
+  return `${Math.round(p * 100)}%`;
+}
+
+/** A change in percentage points, signed: "+17 pts", "−4 pts". */
+export function pctChange(d: number): string {
+  const v = Math.round(d * 100);
+  return v > 0 ? `+${v} pts` : v < 0 ? `−${Math.abs(v)} pts` : "no change";
+}

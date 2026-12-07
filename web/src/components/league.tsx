@@ -27,6 +27,7 @@ const TABS = [
   { href: "/court", label: "Trade Court" },
   { href: "/waivers", label: "Waivers" },
   { href: "/startsit", label: "Start-Sit" },
+  { href: "/odds", label: "Odds" },
   { href: "/players", label: "Players" },
 ];
 

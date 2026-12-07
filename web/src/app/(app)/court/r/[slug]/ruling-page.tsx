@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { useLeague } from "@/components/league";
+import { RulingOdds } from "@/components/odds";
 import { copyText, RulingView, useCourt } from "@/components/ruling";
 import type { Ruling } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
@@ -30,6 +31,7 @@ export function RulingPage({ slug }: { slug: string }) {
           toast((await copyText(url)) ? "Card link copied" : url);
         }}
       />
+      {wants && <RulingOdds slug={slug} />}
       <p className="slate small" style={{ marginTop: 16 }}>
         Saved · <Link href={`/court/r/${slug}`}>view later</Link> · <Link href={`/c/${slug}`}>public card</Link>
       </p>

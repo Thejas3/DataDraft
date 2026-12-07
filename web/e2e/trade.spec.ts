@@ -83,4 +83,15 @@ test("paste a trade, get a ruling with cited arguments, share the card", async (
   await idea.getByRole("button", { name: "Rule on this" }).click();
   await expect(page).toHaveURL(/\/court\/r\//);
   await expect(page.getByRole("img", { name: /Verdict: (Accept|Toss-up|Counter)/ })).toBeVisible();
+
+  // Playoff odds: the ruling shows both teams' odds without and with the trade ...
+  const panel = page.getByRole("region", { name: "Playoff odds" });
+  await expect(panel).toContainText("→");
+  await expect(panel).toContainText("simulated seasons");
+  await page.screenshot({ path: info.outputPath("ruling-odds.png"), fullPage: true });
+  // ... and the Odds tab ranks every team, with odds adding up to the playoff spots.
+  await page.goto("/odds");
+  await expect(page.getByRole("heading", { name: "Playoff odds" })).toBeVisible();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(13); // header + 12 teams
+  await page.screenshot({ path: info.outputPath("odds.png"), fullPage: true });
 });
