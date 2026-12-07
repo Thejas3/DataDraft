@@ -78,7 +78,8 @@ test("paste a trade, get a ruling with cited arguments, share the card", async (
   await page.getByRole("link", { name: "Find trades for me" }).click();
   await expect(page.getByRole("heading", { name: "Trade ideas" })).toBeVisible();
   const idea = page.getByRole("list", { name: "Trade ideas" }).getByRole("listitem").first();
-  await expect(idea).toContainText("Send");
+  // The finder can queue behind the odds simulations the ruling page just started.
+  await expect(idea).toContainText("Send", { timeout: 30_000 });
   await page.screenshot({ path: info.outputPath("ideas.png"), fullPage: true });
   await idea.getByRole("button", { name: "Rule on this" }).click();
   await expect(page).toHaveURL(/\/court\/r\//);
