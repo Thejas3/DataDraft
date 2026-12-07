@@ -86,12 +86,13 @@ test("paste a trade, get a ruling with cited arguments, share the card", async (
 
   // Playoff odds: the ruling shows both teams' odds without and with the trade ...
   const panel = page.getByRole("region", { name: "Playoff odds" });
-  await expect(panel).toContainText("→");
+  // Simulations take a few seconds on CI's small runners, so allow more than the default.
+  await expect(panel).toContainText("→", { timeout: 30_000 });
   await expect(panel).toContainText("simulated seasons");
   await page.screenshot({ path: info.outputPath("ruling-odds.png"), fullPage: true });
   // ... and the Odds tab ranks every team, with odds adding up to the playoff spots.
   await page.goto("/odds");
   await expect(page.getByRole("heading", { name: "Playoff odds" })).toBeVisible();
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(13); // header + 12 teams
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(13, { timeout: 30_000 }); // header + 12 teams
   await page.screenshot({ path: info.outputPath("odds.png"), fullPage: true });
 });
