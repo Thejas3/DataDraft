@@ -10,6 +10,9 @@ datadraft leagues <sleeper_username>          # find your league id
 datadraft trade <league_id> "A, B for C"      # you send A and B, you get C
 datadraft waivers <league_id> --team <you>    # best adds, and who to drop for them
 datadraft startsit <league_id> --team <you>   # this week's best lineup
+datadraft find <league_id> --team <you>       # trades that help both lineups
+datadraft odds <league_id> [--trade "A for B"] # playoff odds, with and without a trade
+datadraft grade                               # how saved rulings did against actuals
 ```
 
 `--team` takes your Sleeper username, team name or roster number. Waivers checks the top
@@ -86,3 +89,24 @@ Run the tests with `.venv/bin/pytest`. The Postgres tests need the compose datab
 (or `DATADRAFT_TEST_DATABASE_URL`) and skip without it.
 
 Data: nflverse (CC BY 4.0), Sleeper.
+
+## Discord bot
+
+Slash commands in your league's server: `/trade A, B for C`, `/odds`, `/ideas team:<you>`
+and `/receipts`. The bot runs inside the API over Discord's HTTP interactions endpoint,
+so there's nothing else to host.
+
+1. Create an application at discord.com/developers. Note its application id and
+   public key, add a bot and copy its token, then invite it with the
+   `applications.commands` scope.
+2. Register the commands (`--guild` makes them appear instantly in one server):
+   ```
+   DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... datadraft discord register --guild <server id>
+   ```
+3. Start the API with `DISCORD_PUBLIC_KEY`, `DISCORD_LEAGUE=<sleeper league id>` and
+   `DATADRAFT_PUBLIC_URL=https://<your host>` (for share-card links), then set
+   `https://<your host>/api/discord/interactions` as the Interactions Endpoint URL.
+
+Requests without Discord's signature are refused. Rulings made in Discord are saved and
+count toward the league's hourly limit like any other. Messages escape names typed by
+leaguemates and never ping anyone.

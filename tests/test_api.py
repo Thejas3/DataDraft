@@ -43,8 +43,10 @@ def app_client(world, **kw):
         return FakeSleeper(db.PgPayloadStore(db.conn()), world["raw"], world["clock"])
 
     court = kw.pop("court_client", None)
+    http = kw.pop("http", None)
     settings = Settings(passphrase=PASS, secret="s3cret", leagues=["fixture"], **kw)
-    app = create_app(settings, client_factory=factory, court_client=court, now=world["clock"])
+    app = create_app(settings, client_factory=factory, court_client=court, now=world["clock"],
+                     discord_http=http)
     return TestClient(app)
 
 
@@ -236,6 +238,53 @@ def test_playoff_odds_for_the_league_and_a_ruling(world):
                                            if x["roster_id"] == me["before"]["roster_id"])
     assert abs(me["change"] - (me["after"]["playoff"] - me["before"]["playoff"])) < 1e-3
     assert app_client(world).post(f"/api/rulings/{r['slug']}/odds").status_code == 401
+
+
+def test_discord_commands_answer_through_the_engine(world):
+    from test_bot import PUBLIC, FakeHttp, signed
+
+    http = FakeHttp()
+    t = app_client(world, discord_public_key=PUBLIC, discord_league="fixture",
+                   public_url="https://dd.example", http=http)
+
+    def send(payload):
+        raw, headers = signed(payload)
+        return t.post("/api/discord/interactions", content=raw, headers=headers)
+
+    raw, headers = signed({"type": 1})
+    assert t.post("/api/discord/interactions", content=raw + b" ", headers=headers) \
+        .status_code == 401  # body changed after signing
+    assert send({"type": 1}).json() == {"type": 1}
+
+    def command(name, **opts):
+        r = send({"type": 2, "application_id": "app1", "token": "tok", "data": {
+            "name": name, "options": [{"name": k, "value": v} for k, v in opts.items()]}})
+        assert r.json() == {"type": 5}  # deferred within Discord's 3 s
+        method, url, payload = http.calls[-1]
+        assert method == "PATCH" and url.endswith("/webhooks/app1/tok/messages/@original")
+        assert payload["allowed_mentions"] == {"parse": []}
+        return payload
+
+    trade = command("trade", trade=", ".join(TRADE_NAMES[:2]) + " for " + TRADE_NAMES[2])
+    e = trade["embeds"][0]
+    assert e["title"] == "✕ REJECT" and e["url"].startswith("https://dd.example/c/")
+    assert e["fields"][0]["value"] == "−1.5 pts/wk"  # the pinned -1.54
+    slug = e["url"].rsplit("/", 1)[1]
+    assert app_client(world).get(f"/api/public/rulings/{slug}").json()["verdict"] == "REJECT"
+
+    assert "Playoff odds" == command("odds")["embeds"][0]["title"]
+    assert "No team matches" in command("ideas", team="nobody")["content"]
+    ideas = command("ideas", team="1")["embeds"][0]
+    assert ideas["title"].startswith("Trade ideas for") and ideas["fields"]
+    assert "Accuracy:" in command("receipts")["embeds"][0]["description"]
+
+
+def test_discord_endpoint_is_off_without_a_key(world):
+    from test_bot import signed
+
+    raw, headers = signed({"type": 1})
+    assert app_client(world).post("/api/discord/interactions", content=raw,
+                                  headers=headers).status_code == 404
 
 
 def test_caveats_follow_the_fixed_severity_order():

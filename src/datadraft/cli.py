@@ -480,6 +480,24 @@ def cmd_grade(args) -> int:
     return 0
 
 
+def cmd_discord(args) -> int:
+    from . import bot
+
+    app_id, token = os.environ.get("DISCORD_APP_ID"), os.environ.get("DISCORD_BOT_TOKEN")
+    if not (app_id and token):
+        print("Set DISCORD_APP_ID and DISCORD_BOT_TOKEN (from discord.com/developers).",
+              file=sys.stderr)
+        return 1
+    n = bot.register(app_id, token, args.guild)
+    where = f"guild {args.guild}" if args.guild else "every server (global commands can "\
+        "take up to an hour to appear)"
+    print(f"Registered {n} slash commands for {where}.")
+    print("Now set the application's Interactions Endpoint URL to "
+          "https://<your host>/api/discord/interactions, and start the API with "
+          "DISCORD_PUBLIC_KEY, DISCORD_LEAGUE and DATADRAFT_PUBLIC_URL.")
+    return 0
+
+
 def cmd_serve(args) -> int:
     from .api import serve
 
@@ -527,6 +545,10 @@ def main(argv=None) -> int:
     gr = sub.add_parser("grade", help="grade frozen rulings against actual results")
     gr.add_argument("--league", help="only this league id")
     gr.set_defaults(func=cmd_grade)
+    dc = sub.add_parser("discord", help="Discord bot setup")
+    dc.add_argument("action", choices=["register"])
+    dc.add_argument("--guild", help="register for one server only (instant)")
+    dc.set_defaults(func=cmd_discord)
     sv = sub.add_parser("serve", help="run the HTTP API")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)

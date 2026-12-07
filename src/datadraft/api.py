@@ -20,16 +20,17 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import time
 from dataclasses import dataclass, field
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import db
+from . import bot, db
 from .engine import BAND, copy_dm, evaluate, grade_ledger, grade_min_weeks, remaining_matchups, player_name, player_profile, positions
 from .ingest import FetchError, SleeperClient
 from .snapshot import NoBuild, build_snapshot, load_snapshot
@@ -49,6 +50,9 @@ class Settings:
     rulings_per_hour: int = 30
     cookie_secure: bool = False
     session_days: int = 30
+    discord_public_key: str = ""  # empty: the Discord endpoint is off
+    discord_league: str = ""
+    public_url: str = ""  # where /c/<slug> cards are served, for links in Discord
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -61,7 +65,10 @@ class Settings:
                    leagues=[x for x in os.environ.get("DATADRAFT_LEAGUES", "").split(",") if x],
                    spend_cap=float(os.environ.get("DATADRAFT_SPEND_CAP", "2")),
                    rulings_per_hour=int(os.environ.get("DATADRAFT_RULINGS_PER_HOUR", "30")),
-                   cookie_secure=os.environ.get("DATADRAFT_COOKIE_SECURE") == "1")
+                   cookie_secure=os.environ.get("DATADRAFT_COOKIE_SECURE") == "1",
+                   discord_public_key=os.environ.get("DISCORD_PUBLIC_KEY", ""),
+                   discord_league=os.environ.get("DISCORD_LEAGUE", ""),
+                   public_url=os.environ.get("DATADRAFT_PUBLIC_URL", "").rstrip("/"))
 
 
 class Login(BaseModel):
@@ -165,7 +172,7 @@ PUBLIC_KEYS = ("verdict", "reason", "trade", "counter", "as_of", "week", "attrib
 # --- the app ---------------------------------------------------------------------------
 
 def create_app(settings: Settings, *, client_factory=None, court_client=None,
-               now=time.time) -> FastAPI:
+               now=time.time, discord_http=None) -> FastAPI:
     app = FastAPI(title="DataDraft", docs_url=None, redoc_url=None)
 
     def client() -> SleeperClient:
@@ -261,12 +268,15 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
     # -- trade court --
     @app.post("/api/leagues/{league_id}/rulings")
     def new_ruling(body: TradeIn, league_id: str = Depends(league)):
+        return make_ruling(league_id, {"type": "trade", "give": body.give, "get": body.get})
+
+    def make_ruling(league_id: str, action: dict) -> dict:
+        """Rule, save the ruling under a fresh slug, and count it against the rate limit."""
         made, _ = events("ruling", league_id, now() - 3600)
         if made >= settings.rulings_per_hour:
             raise HTTPException(429, f"{settings.rulings_per_hour} rulings an hour is the "
                                      "limit for this league. Try again shortly.")
         snap = build_snapshot(client(), league_id)
-        action = {"type": "trade", "give": body.give, "get": body.get}
         result = evaluate(action, snap.snapshot_id, snapshot=snap, use_court=False)
         record("ruling", league_id)
         out = ruling_body(result)
@@ -460,6 +470,71 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
                           for p in s.slots],
                 "warnings": s.warnings + res.notes,
                 "as_of": {"status": snap.build_as_of, "live": s.live_as_of}}
+
+    # -- discord (bot.py) --
+    def find_team(snap, text: str) -> int | None:
+        key = text.strip().lower()
+        if key.isdigit() and any(int(r["roster_id"]) == int(key) for r in snap.rosters):
+            return int(key)
+        for r in snap.rosters:
+            rid = int(r["roster_id"])
+            user = next((u for u in snap.users if u.get("user_id") == r.get("owner_id")), {})
+            if key in {team_name(snap, rid).lower(), str(user.get("display_name", "")).lower()}:
+                return rid
+        return None
+
+    def discord_answer(command: str, interaction: dict) -> dict:
+        lg = settings.discord_league
+        try:
+            if command == "trade":
+                body = make_ruling(lg, {"type": "trade", "text": bot.option(interaction, "trade")})
+                url = f"{settings.public_url}/c/{body['slug']}" if settings.public_url else None
+                return bot.ruling(body, url)
+            if command == "odds":
+                return bot.odds(get_odds(lg))
+            if command == "ideas":
+                text = bot.option(interaction, "team")
+                snap = build_snapshot(client(), lg)
+                rid = find_team(snap, text)
+                if rid is None:
+                    teams = ", ".join(f"{int(r['roster_id'])} {team_name(snap, int(r['roster_id']))}"
+                                      for r in snap.rosters)
+                    return bot.error(f"No team matches {text!r}. Teams: {teams}")
+                return bot.ideas(get_trade_ideas(rid, lg), team_name(snap, rid))
+            if command == "receipts":
+                return bot.receipts(receipts(lg))
+            return bot.error(f"Unknown command /{command}.")
+        except HTTPException as e:
+            return bot.error(str(e.detail))
+        except FetchError:
+            return bot.error("Can't reach Sleeper right now. Try again shortly.")
+        except NoBuild as e:
+            return bot.error(f"No projections yet: {e}.")
+
+    def discord_reply(command: str, interaction: dict) -> None:
+        payload = discord_answer(command, interaction)
+        bot.edit_original(str(interaction.get("application_id", "")),
+                          str(interaction.get("token", "")), payload, client=discord_http)
+
+    @app.post("/api/discord/interactions")
+    async def discord_interactions(request: Request, tasks: BackgroundTasks):
+        if not settings.discord_public_key:
+            raise HTTPException(404, "Discord isn't set up here.")
+        raw = await request.body()
+        if not bot.verify(settings.discord_public_key,
+                          request.headers.get("X-Signature-Ed25519", ""),
+                          request.headers.get("X-Signature-Timestamp", ""), raw):
+            raise HTTPException(401, "Bad request signature.")
+        interaction = json.loads(raw)
+        if interaction.get("type") == bot.PING:
+            return {"type": bot.PONG}
+        if interaction.get("type") != bot.COMMAND:
+            raise HTTPException(400, "Unsupported interaction.")
+        if not settings.discord_league:
+            return {"type": 4, "data": bot.error("No league is linked to this bot.")}
+        command = (interaction.get("data") or {}).get("name", "")
+        tasks.add_task(discord_reply, command, interaction)  # after the deferred reply
+        return {"type": bot.DEFERRED}
 
     @app.get("/api/leagues/{league_id}/players/{player_id}")
     def get_player(player_id: str, league_id: str = Depends(league)):
