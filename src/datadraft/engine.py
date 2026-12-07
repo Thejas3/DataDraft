@@ -6,6 +6,7 @@ the engine imports the other modules. Actions:
   {"type": "waiver", "roster_id": N}
   {"type": "startsit", "roster_id": N, "live": <current-week matchup>, "live_as_of": ISO,
    "now": epoch seconds}
+  {"type": "finder", "roster_id": N}   (trade ideas, §8)
 Only trades are frozen in the ledger; start/sit reads live fields and is never ledgered."""
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from . import court, grade, ledger
+from . import court, finder, grade, ledger
 from .decide import BAND, Ruling, StartSit, Waivers, rule, start_sit, waivers
 from .delta import Evaluator, Invalid, horizon, parse_trade, player_name, trade_from_ids
 from .lineup import unsupported_slots
@@ -43,6 +44,7 @@ class Result:
     error: str = ""  # set when no ruling can be made at all (guard tripped)
     waivers: Waivers | None = None
     startsit: StartSit | None = None
+    finds: finder.Finds | None = None
     notes: list = field(default_factory=list)  # waiver / start-sit notices
     evidence: list = field(default_factory=list)  # court bundle: [{id, label, value}]
 
@@ -108,6 +110,7 @@ def clear_caches() -> None:
 
     with _LOCK:
         _MATRICES.clear()
+        _FINDS.clear()
     snapshot.clear_caches()
 
 
@@ -181,6 +184,35 @@ def _status_epoch(snap: Snapshot) -> float | None:
         return None
 
 
+def _trades_closed(snap: Snapshot) -> str:
+    deadline = snap.settings.get("trade_deadline")
+    if deadline and snap.current_week > int(deadline):
+        return f"the league's trade deadline (week {deadline}) has passed"
+    if int(snap.settings.get("disable_trades") or 0):
+        return "trades are disabled in this league"
+    return ""
+
+
+_FINDS: "OrderedDict[tuple, finder.Finds]" = OrderedDict()
+FINDS_CACHE = 32
+
+
+def _finds(snap: Snapshot, matrix: dict, rid: int) -> finder.Finds:
+    """§8: results are cached per snapshot (rosters + build) and team."""
+    key = (snap.snapshot_id, rid) if snap.build_id else None
+    with _LOCK:
+        if key in _FINDS:
+            _FINDS.move_to_end(key)
+            return _FINDS[key]
+    out = finder.find_trades(snap, matrix, rid)
+    if key is not None:
+        with _LOCK:
+            _FINDS[key] = out
+            while len(_FINDS) > FINDS_CACHE:
+                _FINDS.popitem(last=False)
+    return out
+
+
 def _roster_action(action: dict, snap: Snapshot) -> Result:
     reason = _unsupported(snap, "")
     if reason:
@@ -197,6 +229,11 @@ def _roster_action(action: dict, snap: Snapshot) -> Result:
     res = Result(Ruling("INVALID"), snap, matrix)
     if action["type"] == "waiver":
         res.waivers = waivers(snap, matrix, rid)
+    elif action["type"] == "finder":
+        closed = _trades_closed(snap)
+        if closed:
+            return Result(Ruling("INVALID", closed), snap, matrix, error=closed)
+        res.finds = _finds(snap, matrix, rid)
     else:
         res.startsit = start_sit(snap, matrix, rid, action.get("live") or {},
                                  now=action.get("now", time.time()),
@@ -210,7 +247,7 @@ def evaluate(action: dict, snapshot_id: str, *, snapshot: Snapshot | None = None
              band: float = BAND, use_court: bool = True, court_client=None,
              freeze: bool = True, court_budget_usd: float | None = None) -> Result:
     kind = action.get("type")
-    if kind not in ("trade", "waiver", "startsit"):
+    if kind not in ("trade", "waiver", "startsit", "finder"):
         raise ValueError(f"unsupported action {kind!r}")
     snap = snapshot if snapshot is not None else load_snapshot(snapshot_id)
     if kind != "trade":
@@ -220,12 +257,9 @@ def evaluate(action: dict, snapshot_id: str, *, snapshot: Snapshot | None = None
     reason = _unsupported(snap, text)
     if reason:
         return Result(Ruling("UNSUPPORTED", reason, band=band), snap)
-    deadline = snap.settings.get("trade_deadline")
-    if deadline and snap.current_week > int(deadline):
-        return Result(Ruling("INVALID", f"the league's trade deadline (week {deadline}) "
-                                        "has passed", band=band), snap)
-    if int(snap.settings.get("disable_trades") or 0):
-        return Result(Ruling("INVALID", "trades are disabled in this league", band=band), snap)
+    closed = _trades_closed(snap)
+    if closed:
+        return Result(Ruling("INVALID", closed, band=band), snap)
     try:
         trade = trade_from_ids(snap, action["give"], action["get"]) if "give" in action \
             else parse_trade(snap, text)

@@ -211,8 +211,45 @@ def _roster_cmd(args, kind: str) -> int:
                    "live_as_of": dt.datetime.fromtimestamp(live.fetched_at, dt.UTC)
                    .strftime("%Y-%m-%dT%H:%MZ"), "now": _time.time()}
     result = evaluate(action, snap.snapshot_id, snapshot=snap)
-    print(render_waivers(result) if kind == "waiver" else render_startsit(result))
+    show = {"waiver": render_waivers, "finder": render_finds}.get(kind, render_startsit)
+    print(show(result))
     return 3 if result.error else 0
+
+
+def render_finds(result) -> str:
+    snap, f = result.snapshot, result.finds
+    if result.error:
+        return f"# Trade ideas: unavailable\n\n{result.error}\n"
+    me = team_name(snap, f.roster_id)
+    needs = ", ".join(f.needs) or "none (every starter is at or above the league median)"
+    out = [f"# Trade ideas: {me}\n",
+           f"Your weak spots: {needs}. {f.scanned} of {f.considered} candidate trades "
+           f"checked in full · weeks {f.weeks[0]}-{f.weeks[-1]} · projections as of "
+           f"{snap.build_as_of}\n"]
+    if not f.picks:
+        out.append("No trade found that helps both lineups. Try again after waivers or "
+                   "injuries shake things up.")
+    else:
+        out += ["| You send | You get | From | You, pts/week | They, pts/week |",
+                "|---|---|---|---:|---:|"]
+        for p in f.picks:
+            t = p.trade
+            out.append(f"| {', '.join(player_name(snap.players, x) for x in t.give)} | "
+                       f"{', '.join(player_name(snap.players, x) for x in t.get)} | "
+                       f"{team_name(snap, t.them)} | **{_signed(p.delta.me.delta)}** | "
+                       f"{_signed(p.delta.them.delta)} |")
+        out.append("\nBoth lineups gain in every idea above. Run `datadraft trade` on one "
+                   "for the full ruling and arguments.")
+        if any(len(p.trade.give) != len(p.trade.get) for p in f.picks):
+            out.append("\n> Depth-as-insurance not modeled (v1): uneven trades lean toward "
+                       "the side consolidating talent.")
+    for n in result.notes:
+        out.append(f"\n> {n}")
+    return "\n".join(out) + "\n"
+
+
+def cmd_find(args) -> int:
+    return _roster_cmd(args, "finder")
 
 
 def cmd_waivers(args) -> int:
@@ -342,10 +379,6 @@ def cmd_compare(args) -> int:
     return 0
 
 
-def _signed(x: float) -> str:
-    return f"{x:+.2f}".replace("-", "−")
-
-
 def render_grades(rep) -> str:
     out = ["# Receipts: graded rulings\n"]
     if not rep.grades:
@@ -411,7 +444,8 @@ def main(argv=None) -> int:
     tr.add_argument("--band", type=float, default=BAND, help="verdict band, pts/week")
     tr.set_defaults(func=cmd_trade)
     for name, fn, text in (("waivers", cmd_waivers, "best free-agent adds and who to drop"),
-                           ("startsit", cmd_startsit, "this week's best lineup")):
+                           ("startsit", cmd_startsit, "this week's best lineup"),
+                           ("find", cmd_find, "trade ideas that help both lineups")):
         sp = sub.add_parser(name, help=text)
         sp.add_argument("league_id")
         sp.add_argument("--team", required=True, help="Sleeper username or roster number")
