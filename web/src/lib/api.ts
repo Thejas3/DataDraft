@@ -93,3 +93,32 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return body as T;
 }
+
+export type Grade = {
+  slug: string | null;
+  verdict: Verdict;
+  frozen_at: string;
+  give: string[];
+  get: string[];
+  status: "graded" | "pending" | "ungradable" | "not graded";
+  weeks: number[];
+  projected: number;
+  realized: number;
+  them_projected: number;
+  them_realized: number;
+  correct: boolean | null;
+  note: string;
+};
+
+export type Receipts = {
+  correct: number;
+  graded: number;
+  accuracy: number | null;
+  band: number;
+  suggested_band: number | null;
+  error_sd: number | null;
+  typical_weeks: number | null;
+  calibration_note: string;
+  min_weeks: number;
+  grades: Grade[];
+};

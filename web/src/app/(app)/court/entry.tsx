@@ -74,7 +74,10 @@ function Entry() {
         </p>
       )}
       <section style={{ marginTop: 64 }} aria-labelledby="recent-h">
-        <h3 id="recent-h">Receipts: {league.rulings_saved} rulings saved</h3>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h3 id="recent-h">Receipts: {league.rulings_saved} rulings saved</h3>
+          <Link href="/court/receipts">See how they graded →</Link>
+        </div>
         <ul className="list">
           {recent.data?.map((r) => (
             <li key={r.slug}>

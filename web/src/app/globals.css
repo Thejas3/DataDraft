@@ -191,3 +191,9 @@ table.grid td.num, table.grid th.num { text-align: right; }
 .cardpage { display: grid; grid-template-columns: 360px 1fr; gap: var(--s6); align-items: start; }
 .cardpage img { width: 100%; height: auto; border-radius: var(--r-md); box-shadow: 0 24px 48px -24px rgba(14, 23, 38, .55); }
 @media (max-width: 767px) { .cardpage { grid-template-columns: 1fr; } }
+
+/* Receipts (§9) */
+.receipts-summary { margin: var(--s4) 0 var(--s2); }
+.vword { color: var(--v); }
+.tag-right { color: var(--gain); border-color: currentColor; }
+.tag-wrong { color: var(--loss); border-color: currentColor; }

@@ -55,4 +55,16 @@ test("paste a trade, get a ruling with cited arguments, share the card", async (
   await pub.screenshot({ path: info.outputPath("public-card.png"), fullPage: true });
   await page.screenshot({ path: info.outputPath("ruling.png"), fullPage: true });
   await anon.close();
+
+  // Receipts (§9): the ruling is saved and waits for its weeks to be played.
+  await page.goto("/court");
+  await page.getByRole("link", { name: "See how they graded →" }).click();
+  await expect(page.getByRole("heading", { name: "Receipts" })).toBeVisible();
+  const row = page.getByRole("list", { name: "Saved rulings" }).getByRole("listitem").first();
+  await expect(row).toContainText("Reject");
+  await expect(row).toContainText("0 of 4 weeks played");
+  await row.getByRole("link", { name: /MarShawn Lloyd/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/court/r/${slug}`));
+  await page.goto("/court/receipts");
+  await page.screenshot({ path: info.outputPath("receipts.png"), fullPage: true });
 });
