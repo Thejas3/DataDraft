@@ -3,6 +3,13 @@
 Trade rulings for Sleeper redraft leagues (NFL, and NBA points leagues). It scores every remaining week with your
 league's own scoring and lineup slots, then rules ACCEPT, REJECT, TOSS-UP or COUNTER.
 
+![Signing in, picking a trade, and getting a REJECT ruling with its evidence and playoff odds](docs/demo.gif)
+
+<sub>Recorded on the test league (anonymized team names, real players) with `npm run demo`
+in `web/`, then `python scripts/make_gif.py web/demo/frames docs/demo.gif`. The court's
+for/against sentences here come from a template filled with the ruling's evidence, not
+from Claude, so the demo runs offline.</sub>
+
 ```
 python3.13 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
