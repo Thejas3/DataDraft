@@ -1,0 +1,24 @@
+name: court-eval
+# D12: the 12-case court eval runs only when the prompt or the court call changes.
+# It makes real Claude calls (about $0.30-0.50 a run, capped by --budget), so it needs
+# the ANTHROPIC_API_KEY repository secret; without it the job reports a skip.
+on:
+  push:
+    paths: ["src/datadraft/prompts/**", "src/datadraft/court.py", "evals/court/**"]
+  pull_request:
+    paths: ["src/datadraft/prompts/**", "src/datadraft/court.py", "evals/court/**"]
+  workflow_dispatch:
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -e '.[dev]'
+      - if: env.ANTHROPIC_API_KEY == ''
+        run: echo "::warning::ANTHROPIC_API_KEY secret not set; court eval skipped"
+      - if: env.ANTHROPIC_API_KEY != ''
+        run: python evals/court/run.py --budget 1.00

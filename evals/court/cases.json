@@ -1,0 +1,1083 @@
+[
+ {
+  "id": "accept-clean-1for1",
+  "about": "clean 1-for-1 win",
+  "verdict": "ACCEPT",
+  "prompt": "Trade: your team sends Tyler Higbee to roster 10 for Bucky Irving.\nVerdict: ACCEPT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"ACCEPT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+4.5\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"-5.5\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Tyler Higbee (you send): projected pts/week\",\n  \"value\": \"8.9\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Tyler Higbee: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Bucky Irving (you receive): projected pts/week\",\n  \"value\": \"14.5\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Bucky Irving: slot in your week-8 lineup\",\n  \"value\": \"RB\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 11: +7.1 pts\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"9 of 10\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"0 of 10\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "ACCEPT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+4.5"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "-5.5"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Tyler Higbee (you send): projected pts/week",
+    "value": "8.9"
+   },
+   {
+    "id": "E9",
+    "label": "Tyler Higbee: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Bucky Irving (you receive): projected pts/week",
+    "value": "14.5"
+   },
+   {
+    "id": "E11",
+    "label": "Bucky Irving: slot in your week-8 lineup",
+    "value": "RB"
+   },
+   {
+    "id": "E12",
+    "label": "your best week for this trade",
+    "value": "week 11: +7.1 pts"
+   },
+   {
+    "id": "E13",
+    "label": "weeks where your lineup shows a gain",
+    "value": "9 of 10"
+   },
+   {
+    "id": "E14",
+    "label": "weeks where your lineup shows a loss",
+    "value": "0 of 10"
+   }
+  ]
+ },
+ {
+  "id": "accept-qb-for-wr",
+  "about": "clean win, QB for WR",
+  "verdict": "ACCEPT",
+  "prompt": "Trade: your team sends Dak Prescott to roster 1 for Tetairoa McMillan.\nVerdict: ACCEPT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"ACCEPT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+5.4\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"-1.7\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Dak Prescott (you send): projected pts/week\",\n  \"value\": \"15.6\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Dak Prescott: slot in your current week-8 lineup\",\n  \"value\": \"QB\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Tetairoa McMillan (you receive): projected pts/week\",\n  \"value\": \"14.5\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Tetairoa McMillan: slot in your week-8 lineup\",\n  \"value\": \"WR\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 15: +8.8 pts\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"your worst week for this trade\",\n  \"value\": \"week 8: -6.3 pts\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"9 of 10\"\n },\n {\n  \"id\": \"E15\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"1 of 10\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "ACCEPT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+5.4"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "-1.7"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Dak Prescott (you send): projected pts/week",
+    "value": "15.6"
+   },
+   {
+    "id": "E9",
+    "label": "Dak Prescott: slot in your current week-8 lineup",
+    "value": "QB"
+   },
+   {
+    "id": "E10",
+    "label": "Tetairoa McMillan (you receive): projected pts/week",
+    "value": "14.5"
+   },
+   {
+    "id": "E11",
+    "label": "Tetairoa McMillan: slot in your week-8 lineup",
+    "value": "WR"
+   },
+   {
+    "id": "E12",
+    "label": "your best week for this trade",
+    "value": "week 15: +8.8 pts"
+   },
+   {
+    "id": "E13",
+    "label": "your worst week for this trade",
+    "value": "week 8: -6.3 pts"
+   },
+   {
+    "id": "E14",
+    "label": "weeks where your lineup shows a gain",
+    "value": "9 of 10"
+   },
+   {
+    "id": "E15",
+    "label": "weeks where your lineup shows a loss",
+    "value": "1 of 10"
+   }
+  ]
+ },
+ {
+  "id": "accept-2for1-depth",
+  "about": "2-for-1 win with the depth caveat",
+  "verdict": "ACCEPT",
+  "prompt": "Trade: your team sends Drew Allar, KeAndre Lambert-Smith to roster 8 for C.J. Stroud.\nVerdict: ACCEPT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"ACCEPT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+2.7\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"-5.0\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Drew Allar (you send): projected pts/week\",\n  \"value\": \"0.0\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Drew Allar: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"KeAndre Lambert-Smith (you send): projected pts/week\",\n  \"value\": \"2.0\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"KeAndre Lambert-Smith: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"C.J. Stroud (you receive): projected pts/week\",\n  \"value\": \"14.3\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"C.J. Stroud: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 11: +7.3 pts\"\n },\n {\n  \"id\": \"E15\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"7 of 10\"\n },\n {\n  \"id\": \"E16\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"0 of 10\"\n },\n {\n  \"id\": \"E17\",\n  \"label\": \"caveat\",\n  \"value\": \"Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent.\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "ACCEPT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+2.7"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "-5.0"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Drew Allar (you send): projected pts/week",
+    "value": "0.0"
+   },
+   {
+    "id": "E9",
+    "label": "Drew Allar: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "KeAndre Lambert-Smith (you send): projected pts/week",
+    "value": "2.0"
+   },
+   {
+    "id": "E11",
+    "label": "KeAndre Lambert-Smith: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "C.J. Stroud (you receive): projected pts/week",
+    "value": "14.3"
+   },
+   {
+    "id": "E13",
+    "label": "C.J. Stroud: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E14",
+    "label": "your best week for this trade",
+    "value": "week 11: +7.3 pts"
+   },
+   {
+    "id": "E15",
+    "label": "weeks where your lineup shows a gain",
+    "value": "7 of 10"
+   },
+   {
+    "id": "E16",
+    "label": "weeks where your lineup shows a loss",
+    "value": "0 of 10"
+   },
+   {
+    "id": "E17",
+    "label": "caveat",
+    "value": "Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent."
+   }
+  ]
+ },
+ {
+  "id": "reject-lopsided",
+  "about": "lopsided loss",
+  "verdict": "REJECT",
+  "prompt": "Trade: your team sends Nico Collins to roster 4 for Joe Flacco.\nVerdict: REJECT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"REJECT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"-7.8\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"+10.1\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Nico Collins (you send): projected pts/week\",\n  \"value\": \"17.3\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Nico Collins: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Joe Flacco (you receive): projected pts/week\",\n  \"value\": \"0.0\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Joe Flacco: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"your worst week for this trade\",\n  \"value\": \"week 11: -10.8 pts\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"0 of 10\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"9 of 10\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "REJECT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "-7.8"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "+10.1"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Nico Collins (you send): projected pts/week",
+    "value": "17.3"
+   },
+   {
+    "id": "E9",
+    "label": "Nico Collins: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Joe Flacco (you receive): projected pts/week",
+    "value": "0.0"
+   },
+   {
+    "id": "E11",
+    "label": "Joe Flacco: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "your worst week for this trade",
+    "value": "week 11: -10.8 pts"
+   },
+   {
+    "id": "E13",
+    "label": "weeks where your lineup shows a gain",
+    "value": "0 of 10"
+   },
+   {
+    "id": "E14",
+    "label": "weeks where your lineup shows a loss",
+    "value": "9 of 10"
+   }
+  ]
+ },
+ {
+  "id": "reject-narrow",
+  "about": "narrow loss just outside the band",
+  "verdict": "REJECT",
+  "prompt": "Trade: your team sends Kendrick Bourne to roster 1 for Ted Hurst III.\nVerdict: REJECT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"REJECT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"-1.9\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"+0.0\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Kendrick Bourne (you send): projected pts/week\",\n  \"value\": \"8.4\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Kendrick Bourne: slot in your current week-8 lineup\",\n  \"value\": \"WR\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Ted Hurst III (you receive): projected pts/week\",\n  \"value\": \"4.8\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Ted Hurst III: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"your worst week for this trade\",\n  \"value\": \"week 10: -5.6 pts\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"0 of 10\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"9 of 10\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "REJECT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "-1.9"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "+0.0"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Kendrick Bourne (you send): projected pts/week",
+    "value": "8.4"
+   },
+   {
+    "id": "E9",
+    "label": "Kendrick Bourne: slot in your current week-8 lineup",
+    "value": "WR"
+   },
+   {
+    "id": "E10",
+    "label": "Ted Hurst III (you receive): projected pts/week",
+    "value": "4.8"
+   },
+   {
+    "id": "E11",
+    "label": "Ted Hurst III: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "your worst week for this trade",
+    "value": "week 10: -5.6 pts"
+   },
+   {
+    "id": "E13",
+    "label": "weeks where your lineup shows a gain",
+    "value": "0 of 10"
+   },
+   {
+    "id": "E14",
+    "label": "weeks where your lineup shows a loss",
+    "value": "9 of 10"
+   }
+  ]
+ },
+ {
+  "id": "reject-2for1-both-lose",
+  "about": "2-for-1 where both teams lose, forced drop",
+  "verdict": "REJECT",
+  "prompt": "Trade: your team sends Dallas Goedert, Jayden Reed to roster 2 for Jordan Love.\nVerdict: REJECT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"REJECT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"-1.7\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"-3.8\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Dallas Goedert (you send): projected pts/week\",\n  \"value\": \"10.1\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Dallas Goedert: slot in your current week-8 lineup\",\n  \"value\": \"TE\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Jayden Reed (you send): projected pts/week\",\n  \"value\": \"0.0\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Jayden Reed: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"Jordan Love (you receive): projected pts/week\",\n  \"value\": \"15.1\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"Jordan Love: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"forced drop (they, roster limit)\",\n  \"value\": \"Jayden Reed\"\n },\n {\n  \"id\": \"E15\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 15: +2.4 pts\"\n },\n {\n  \"id\": \"E16\",\n  \"label\": \"your worst week for this trade\",\n  \"value\": \"week 8: -5.6 pts\"\n },\n {\n  \"id\": \"E17\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"2 of 10\"\n },\n {\n  \"id\": \"E18\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"7 of 10\"\n },\n {\n  \"id\": \"E19\",\n  \"label\": \"caveat\",\n  \"value\": \"Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent.\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "REJECT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "-1.7"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "-3.8"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Dallas Goedert (you send): projected pts/week",
+    "value": "10.1"
+   },
+   {
+    "id": "E9",
+    "label": "Dallas Goedert: slot in your current week-8 lineup",
+    "value": "TE"
+   },
+   {
+    "id": "E10",
+    "label": "Jayden Reed (you send): projected pts/week",
+    "value": "0.0"
+   },
+   {
+    "id": "E11",
+    "label": "Jayden Reed: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "Jordan Love (you receive): projected pts/week",
+    "value": "15.1"
+   },
+   {
+    "id": "E13",
+    "label": "Jordan Love: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E14",
+    "label": "forced drop (they, roster limit)",
+    "value": "Jayden Reed"
+   },
+   {
+    "id": "E15",
+    "label": "your best week for this trade",
+    "value": "week 15: +2.4 pts"
+   },
+   {
+    "id": "E16",
+    "label": "your worst week for this trade",
+    "value": "week 8: -5.6 pts"
+   },
+   {
+    "id": "E17",
+    "label": "weeks where your lineup shows a gain",
+    "value": "2 of 10"
+   },
+   {
+    "id": "E18",
+    "label": "weeks where your lineup shows a loss",
+    "value": "7 of 10"
+   },
+   {
+    "id": "E19",
+    "label": "caveat",
+    "value": "Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent."
+   }
+  ]
+ },
+ {
+  "id": "tossup-no-change",
+  "about": "nothing changes for either lineup",
+  "verdict": "TOSS-UP",
+  "prompt": "Trade: your team sends Gunnar Helm to roster 8 for Malik Benson.\nVerdict: TOSS-UP.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"TOSS-UP\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+0.0\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"+0.0\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Gunnar Helm (you send): projected pts/week\",\n  \"value\": \"5.6\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Gunnar Helm: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Malik Benson (you receive): projected pts/week\",\n  \"value\": \"0.4\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Malik Benson: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"0 of 10\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"0 of 10\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "TOSS-UP"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+0.0"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "+0.0"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Gunnar Helm (you send): projected pts/week",
+    "value": "5.6"
+   },
+   {
+    "id": "E9",
+    "label": "Gunnar Helm: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Malik Benson (you receive): projected pts/week",
+    "value": "0.4"
+   },
+   {
+    "id": "E11",
+    "label": "Malik Benson: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "weeks where your lineup shows a gain",
+    "value": "0 of 10"
+   },
+   {
+    "id": "E13",
+    "label": "weeks where your lineup shows a loss",
+    "value": "0 of 10"
+   }
+  ]
+ },
+ {
+  "id": "tossup-forced-drop",
+  "about": "toss-up with a forced drop",
+  "verdict": "TOSS-UP",
+  "prompt": "Trade: your team sends J.J. McCarthy to roster 1 for Samaje Perine.\nVerdict: TOSS-UP.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"TOSS-UP\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+0.1\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"+0.3\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"J.J. McCarthy (you send): projected pts/week\",\n  \"value\": \"12.8\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"J.J. McCarthy: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Samaje Perine (you receive): projected pts/week\",\n  \"value\": \"6.4\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Samaje Perine: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"forced drop (you, roster limit)\",\n  \"value\": \"Carson Beck\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 11: +1.4 pts\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"1 of 10\"\n },\n {\n  \"id\": \"E15\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"0 of 10\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "TOSS-UP"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+0.1"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "+0.3"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "J.J. McCarthy (you send): projected pts/week",
+    "value": "12.8"
+   },
+   {
+    "id": "E9",
+    "label": "J.J. McCarthy: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Samaje Perine (you receive): projected pts/week",
+    "value": "6.4"
+   },
+   {
+    "id": "E11",
+    "label": "Samaje Perine: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "forced drop (you, roster limit)",
+    "value": "Carson Beck"
+   },
+   {
+    "id": "E13",
+    "label": "your best week for this trade",
+    "value": "week 11: +1.4 pts"
+   },
+   {
+    "id": "E14",
+    "label": "weeks where your lineup shows a gain",
+    "value": "1 of 10"
+   },
+   {
+    "id": "E15",
+    "label": "weeks where your lineup shows a loss",
+    "value": "0 of 10"
+   }
+  ]
+ },
+ {
+  "id": "counter-2for1",
+  "about": "COUNTER on a losing 2-for-1",
+  "verdict": "COUNTER",
+  "prompt": "Trade: your team sends Emanuel Wilson, Mike Evans to roster 11 for DJ Moore.\nVerdict: COUNTER.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"COUNTER\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"-2.9\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"+3.2\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Emanuel Wilson (you send): projected pts/week\",\n  \"value\": \"2.3\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Emanuel Wilson: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Mike Evans (you send): projected pts/week\",\n  \"value\": \"17.1\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Mike Evans: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"DJ Moore (you receive): projected pts/week\",\n  \"value\": \"15.1\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"DJ Moore: slot in your week-8 lineup\",\n  \"value\": \"WR\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"forced drop (they, roster limit)\",\n  \"value\": \"Christian Kirk\"\n },\n {\n  \"id\": \"E15\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 8: +6.9 pts\"\n },\n {\n  \"id\": \"E16\",\n  \"label\": \"your worst week for this trade\",\n  \"value\": \"week 10: -5.9 pts\"\n },\n {\n  \"id\": \"E17\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"1 of 10\"\n },\n {\n  \"id\": \"E18\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"9 of 10\"\n },\n {\n  \"id\": \"E19\",\n  \"label\": \"counteroffer: you send\",\n  \"value\": \"Emanuel Wilson, Mike Evans\"\n },\n {\n  \"id\": \"E20\",\n  \"label\": \"counteroffer: you receive\",\n  \"value\": \"DJ Moore, Harold Fannin Jr.\"\n },\n {\n  \"id\": \"E21\",\n  \"label\": \"counteroffer: your change, pts/week\",\n  \"value\": \"+2.0\"\n },\n {\n  \"id\": \"E22\",\n  \"label\": \"counteroffer: their change, pts/week\",\n  \"value\": \"+2.6\"\n },\n {\n  \"id\": \"E23\",\n  \"label\": \"caveat\",\n  \"value\": \"Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent.\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "COUNTER"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "-2.9"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "+3.2"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Emanuel Wilson (you send): projected pts/week",
+    "value": "2.3"
+   },
+   {
+    "id": "E9",
+    "label": "Emanuel Wilson: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Mike Evans (you send): projected pts/week",
+    "value": "17.1"
+   },
+   {
+    "id": "E11",
+    "label": "Mike Evans: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "DJ Moore (you receive): projected pts/week",
+    "value": "15.1"
+   },
+   {
+    "id": "E13",
+    "label": "DJ Moore: slot in your week-8 lineup",
+    "value": "WR"
+   },
+   {
+    "id": "E14",
+    "label": "forced drop (they, roster limit)",
+    "value": "Christian Kirk"
+   },
+   {
+    "id": "E15",
+    "label": "your best week for this trade",
+    "value": "week 8: +6.9 pts"
+   },
+   {
+    "id": "E16",
+    "label": "your worst week for this trade",
+    "value": "week 10: -5.9 pts"
+   },
+   {
+    "id": "E17",
+    "label": "weeks where your lineup shows a gain",
+    "value": "1 of 10"
+   },
+   {
+    "id": "E18",
+    "label": "weeks where your lineup shows a loss",
+    "value": "9 of 10"
+   },
+   {
+    "id": "E19",
+    "label": "counteroffer: you send",
+    "value": "Emanuel Wilson, Mike Evans"
+   },
+   {
+    "id": "E20",
+    "label": "counteroffer: you receive",
+    "value": "DJ Moore, Harold Fannin Jr."
+   },
+   {
+    "id": "E21",
+    "label": "counteroffer: your change, pts/week",
+    "value": "+2.0"
+   },
+   {
+    "id": "E22",
+    "label": "counteroffer: their change, pts/week",
+    "value": "+2.6"
+   },
+   {
+    "id": "E23",
+    "label": "caveat",
+    "value": "Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent."
+   }
+  ]
+ },
+ {
+  "id": "counter-2for2",
+  "about": "COUNTER on an even 2-for-2",
+  "verdict": "COUNTER",
+  "prompt": "Trade: your team sends Jalen McMillan, Evan Engram to roster 7 for Oronde Gadsden, David Njoku.\nVerdict: COUNTER.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"COUNTER\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+0.0\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"+0.2\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Jalen McMillan (you send): projected pts/week\",\n  \"value\": \"2.3\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Jalen McMillan: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Evan Engram (you send): projected pts/week\",\n  \"value\": \"5.2\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Evan Engram: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"Oronde Gadsden (you receive): projected pts/week\",\n  \"value\": \"5.0\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"Oronde Gadsden: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"David Njoku (you receive): projected pts/week\",\n  \"value\": \"2.7\"\n },\n {\n  \"id\": \"E15\",\n  \"label\": \"David Njoku: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E16\",\n  \"label\": \"forced drop (they, roster limit)\",\n  \"value\": \"Carson Beck\"\n },\n {\n  \"id\": \"E17\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"0 of 10\"\n },\n {\n  \"id\": \"E18\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"0 of 10\"\n },\n {\n  \"id\": \"E19\",\n  \"label\": \"counteroffer: you send\",\n  \"value\": \"Jalen McMillan, Evan Engram\"\n },\n {\n  \"id\": \"E20\",\n  \"label\": \"counteroffer: you receive\",\n  \"value\": \"Oronde Gadsden, David Njoku, Jordyn Tyson\"\n },\n {\n  \"id\": \"E21\",\n  \"label\": \"counteroffer: your change, pts/week\",\n  \"value\": \"+2.3\"\n },\n {\n  \"id\": \"E22\",\n  \"label\": \"counteroffer: their change, pts/week\",\n  \"value\": \"+0.1\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "COUNTER"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+0.0"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "+0.2"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Jalen McMillan (you send): projected pts/week",
+    "value": "2.3"
+   },
+   {
+    "id": "E9",
+    "label": "Jalen McMillan: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Evan Engram (you send): projected pts/week",
+    "value": "5.2"
+   },
+   {
+    "id": "E11",
+    "label": "Evan Engram: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "Oronde Gadsden (you receive): projected pts/week",
+    "value": "5.0"
+   },
+   {
+    "id": "E13",
+    "label": "Oronde Gadsden: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E14",
+    "label": "David Njoku (you receive): projected pts/week",
+    "value": "2.7"
+   },
+   {
+    "id": "E15",
+    "label": "David Njoku: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E16",
+    "label": "forced drop (they, roster limit)",
+    "value": "Carson Beck"
+   },
+   {
+    "id": "E17",
+    "label": "weeks where your lineup shows a gain",
+    "value": "0 of 10"
+   },
+   {
+    "id": "E18",
+    "label": "weeks where your lineup shows a loss",
+    "value": "0 of 10"
+   },
+   {
+    "id": "E19",
+    "label": "counteroffer: you send",
+    "value": "Jalen McMillan, Evan Engram"
+   },
+   {
+    "id": "E20",
+    "label": "counteroffer: you receive",
+    "value": "Oronde Gadsden, David Njoku, Jordyn Tyson"
+   },
+   {
+    "id": "E21",
+    "label": "counteroffer: your change, pts/week",
+    "value": "+2.3"
+   },
+   {
+    "id": "E22",
+    "label": "counteroffer: their change, pts/week",
+    "value": "+0.1"
+   }
+  ]
+ },
+ {
+  "id": "injury-both-sides",
+  "about": "injured players on both sides",
+  "verdict": "ACCEPT",
+  "prompt": "Trade: your team sends Zach Charbonnet to roster 1 for Chase Brown.\nVerdict: ACCEPT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"ACCEPT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+5.4\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"-5.1\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Zach Charbonnet (you send): projected pts/week\",\n  \"value\": \"9.4\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Zach Charbonnet: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Chase Brown (you receive): projected pts/week\",\n  \"value\": \"16.6\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Chase Brown: slot in your week-8 lineup\",\n  \"value\": \"RB\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 8: +8.3 pts\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"10 of 10\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"0 of 10\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "ACCEPT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+5.4"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "-5.1"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Zach Charbonnet (you send): projected pts/week",
+    "value": "9.4"
+   },
+   {
+    "id": "E9",
+    "label": "Zach Charbonnet: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Chase Brown (you receive): projected pts/week",
+    "value": "16.6"
+   },
+   {
+    "id": "E11",
+    "label": "Chase Brown: slot in your week-8 lineup",
+    "value": "RB"
+   },
+   {
+    "id": "E12",
+    "label": "your best week for this trade",
+    "value": "week 8: +8.3 pts"
+   },
+   {
+    "id": "E13",
+    "label": "weeks where your lineup shows a gain",
+    "value": "10 of 10"
+   },
+   {
+    "id": "E14",
+    "label": "weeks where your lineup shows a loss",
+    "value": "0 of 10"
+   }
+  ]
+ },
+ {
+  "id": "caveat-1for2",
+  "about": "1-for-2 win carrying the depth caveat",
+  "verdict": "ACCEPT",
+  "prompt": "Trade: your team sends Xavier Worthy to roster 11 for Omar Cooper Jr., Jalen Coker.\nVerdict: ACCEPT.\n\nEvidence bundle:\n[\n {\n  \"id\": \"E1\",\n  \"label\": \"verdict (fixed)\",\n  \"value\": \"ACCEPT\"\n },\n {\n  \"id\": \"E2\",\n  \"label\": \"your lineup change, pts/week over the horizon\",\n  \"value\": \"+5.0\"\n },\n {\n  \"id\": \"E3\",\n  \"label\": \"their lineup change, pts/week over the horizon\",\n  \"value\": \"-3.6\"\n },\n {\n  \"id\": \"E4\",\n  \"label\": \"verdict band, pts/week\",\n  \"value\": \"1.0\"\n },\n {\n  \"id\": \"E5\",\n  \"label\": \"first week counted\",\n  \"value\": \"week 8\"\n },\n {\n  \"id\": \"E6\",\n  \"label\": \"last week counted (final playoff week)\",\n  \"value\": \"week 17\"\n },\n {\n  \"id\": \"E7\",\n  \"label\": \"weeks counted\",\n  \"value\": \"10\"\n },\n {\n  \"id\": \"E8\",\n  \"label\": \"Xavier Worthy (you send): projected pts/week\",\n  \"value\": \"11.1\"\n },\n {\n  \"id\": \"E9\",\n  \"label\": \"Xavier Worthy: slot in your current week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E10\",\n  \"label\": \"Omar Cooper Jr. (you receive): projected pts/week\",\n  \"value\": \"9.1\"\n },\n {\n  \"id\": \"E11\",\n  \"label\": \"Omar Cooper Jr.: slot in your week-8 lineup\",\n  \"value\": \"bench\"\n },\n {\n  \"id\": \"E12\",\n  \"label\": \"Jalen Coker (you receive): projected pts/week\",\n  \"value\": \"16.6\"\n },\n {\n  \"id\": \"E13\",\n  \"label\": \"Jalen Coker: slot in your week-8 lineup\",\n  \"value\": \"WR\"\n },\n {\n  \"id\": \"E14\",\n  \"label\": \"your best week for this trade\",\n  \"value\": \"week 8: +6.4 pts\"\n },\n {\n  \"id\": \"E15\",\n  \"label\": \"weeks where your lineup shows a gain\",\n  \"value\": \"10 of 10\"\n },\n {\n  \"id\": \"E16\",\n  \"label\": \"weeks where your lineup shows a loss\",\n  \"value\": \"0 of 10\"\n },\n {\n  \"id\": \"E17\",\n  \"label\": \"caveat\",\n  \"value\": \"Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent.\"\n }\n]",
+  "items": [
+   {
+    "id": "E1",
+    "label": "verdict (fixed)",
+    "value": "ACCEPT"
+   },
+   {
+    "id": "E2",
+    "label": "your lineup change, pts/week over the horizon",
+    "value": "+5.0"
+   },
+   {
+    "id": "E3",
+    "label": "their lineup change, pts/week over the horizon",
+    "value": "-3.6"
+   },
+   {
+    "id": "E4",
+    "label": "verdict band, pts/week",
+    "value": "1.0"
+   },
+   {
+    "id": "E5",
+    "label": "first week counted",
+    "value": "week 8"
+   },
+   {
+    "id": "E6",
+    "label": "last week counted (final playoff week)",
+    "value": "week 17"
+   },
+   {
+    "id": "E7",
+    "label": "weeks counted",
+    "value": "10"
+   },
+   {
+    "id": "E8",
+    "label": "Xavier Worthy (you send): projected pts/week",
+    "value": "11.1"
+   },
+   {
+    "id": "E9",
+    "label": "Xavier Worthy: slot in your current week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E10",
+    "label": "Omar Cooper Jr. (you receive): projected pts/week",
+    "value": "9.1"
+   },
+   {
+    "id": "E11",
+    "label": "Omar Cooper Jr.: slot in your week-8 lineup",
+    "value": "bench"
+   },
+   {
+    "id": "E12",
+    "label": "Jalen Coker (you receive): projected pts/week",
+    "value": "16.6"
+   },
+   {
+    "id": "E13",
+    "label": "Jalen Coker: slot in your week-8 lineup",
+    "value": "WR"
+   },
+   {
+    "id": "E14",
+    "label": "your best week for this trade",
+    "value": "week 8: +6.4 pts"
+   },
+   {
+    "id": "E15",
+    "label": "weeks where your lineup shows a gain",
+    "value": "10 of 10"
+   },
+   {
+    "id": "E16",
+    "label": "weeks where your lineup shows a loss",
+    "value": "0 of 10"
+   },
+   {
+    "id": "E17",
+    "label": "caveat",
+    "value": "Depth-as-insurance not modeled (v1): uneven trades lean toward the side consolidating talent."
+   }
+  ]
+ }
+]

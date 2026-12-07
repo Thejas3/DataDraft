@@ -12,6 +12,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .delta import Side, TradeDelta, player_name
 from .projections import cell
@@ -47,20 +48,9 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-SYSTEM = """You argue a fantasy football trade ruling that has already been decided by a \
-deterministic engine. You never change the verdict and never invent facts.
-
-Rules:
-- Each item is ONE sentence and lists the evidence ids it relies on in evidence_ids.
-- Write every number (points, weeks, counts, deltas) ONLY as a placeholder like {E3}; \
-it will be replaced by the bundle value. Never type digits yourself, except position \
-ranks such as WR2 or RB1.
-- Use only evidence ids that appear in the bundle.
-- Never generalize across weeks ("every week", "all weeks", "never") unless the \
-weeks-with-a-gain or weeks-with-a-loss evidence shows it, and cite that evidence.
-- "for" = reasons to make the trade, "against" = reasons not to, "rationale" = one to \
-three sentences explaining why the verdict follows.
-- Two to four items each for "for" and "against". Plain, direct sentences."""
+# D12: prompt files live in prompts/; editing one triggers the court eval in CI.
+PROMPTS = Path(__file__).parent / "prompts"
+SYSTEM = (PROMPTS / "court_system.md").read_text().strip()
 
 
 @dataclass
@@ -75,6 +65,7 @@ class CourtResult:
     notice: str = ""
     calls: int = 0
     cost_usd: float = 0.0
+    errors: list = field(default_factory=list)  # validator errors left after the last call
 
 
 def call_cost(resp) -> float:
@@ -204,6 +195,14 @@ def argue(snap, matrix, ruling, client=None, budget_usd: float | None = None) ->
     """budget_usd: what's left of today's LLM spend cap; a call starts only if its worst
     case fits, so the cap is never exceeded. None means no cap (the CLI)."""
     items = bundle(snap, matrix, ruling)
+    return argue_bundle(_prompt(snap, ruling, items), items, client=client,
+                        budget_usd=budget_usd)
+
+
+def argue_bundle(prompt: str, items: list[dict], client=None,
+                 budget_usd: float | None = None) -> CourtResult:
+    """The call, validate and regenerate loop on a prepared prompt and evidence bundle.
+    The court eval (evals/court) drives this directly with frozen bundles."""
     ids = {i["id"] for i in items}
     if client is None:
         if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
@@ -211,7 +210,7 @@ def argue(snap, matrix, ruling, client=None, budget_usd: float | None = None) ->
                                       "enable them. The ruling and numbers are unaffected.")
         import anthropic
         client = anthropic.Anthropic()
-    messages = [{"role": "user", "content": _prompt(snap, ruling, items)}]
+    messages = [{"role": "user", "content": prompt}]
     result = CourtResult()
     passed: dict = {}
     for attempt in range(MAX_CALLS):
@@ -244,6 +243,7 @@ def argue(snap, matrix, ruling, client=None, budget_usd: float | None = None) ->
             passed = {}
         else:
             passed, errors = validate(raw, ids)
+        result.errors = errors
         if not errors:
             break
         if attempt < MAX_CALLS - 1:
