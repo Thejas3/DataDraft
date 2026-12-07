@@ -89,7 +89,17 @@ def test_days_before_the_trade_clears_are_left_out():
     players = {"C1": (["C"], "AAA", 30)}
     snap = league({1: ["C1"]}, players, {"AAA": [0, 2, 4]}, settings={"trade_review_days": 3})
     m = project(snap)
-    assert [d for d, _ in m[8]["C1"].days] == ["2026-12-11"]  # Mon and Wed are gone
+    assert len(m[8]["C1"].days) == 3  # the matrix keeps every game still to come ...
+    assert Evaluator(snap, m, (8,)).week(frozenset(["C1"]), 8)[0] == 30  # ... trades: Fri
+    assert Evaluator(snap, m, (8,), from_day=TODAY).week(frozenset(["C1"]), 8)[0] == 90
+
+
+def test_games_already_under_way_are_gone():
+    players = {"C1": (["C"], "AAA", 30)}
+    snap = league({1: ["C1"]}, players, {"AAA": [0, 2]})
+    sched = [dict(g, status="in_game") if g["date"] == TODAY else g for g in snap.schedule]
+    snap = Snapshot(**{**snap.__dict__, "schedule": sched})
+    assert [d for d, _ in project(snap)[8]["C1"].days] == ["2026-12-09"]
 
 
 def test_out_zeroes_this_week_and_ir_the_season():
@@ -131,11 +141,91 @@ def test_finder_runs_on_nba():
     assert best.delta.me.delta > 0 and best.delta.them.delta > 0
 
 
-@pytest.mark.parametrize("kind", ["waiver", "startsit", "odds"])
-def test_other_tools_say_not_yet(kind):
+def test_odds_say_not_yet():
     snap = two_teams()
-    res = evaluate({"type": kind, "roster_id": 1}, snap.snapshot_id, snapshot=snap)
+    res = evaluate({"type": "odds", "schedule": {}}, snap.snapshot_id, snapshot=snap)
     assert res.ruling.verdict == "UNSUPPORTED" and "NBA" in res.error
+
+
+def free_agents():
+    """Team 1: a full 13-man roster whose worst player is B3, a 5-ppg center. FA1 is a
+    center who plays three games a week, FA2 a better one who plays once."""
+    players = {"PG1": (["PG"], "AAA", 25), "SG1": (["SG"], "AAA", 22),
+               "SF1": (["SF"], "AAA", 20), "PF1": (["PF"], "AAA", 20),
+               "C1": (["C"], "AAA", 28), "G1": (["PG", "SG"], "AAA", 18),
+               "F1": (["SF", "PF"], "AAA", 17), "U1": (["C"], "AAA", 16),
+               "U2": (["SG"], "AAA", 15), "U3": (["PF"], "AAA", 14),
+               "B1": (["PG"], "AAA", 13), "B2": (["SG"], "AAA", 12), "B3": (["C"], "AAA", 5),
+               "FA1": (["C"], "BBB", 20), "FA2": (["C"], "CCC", 30)}
+    mine = [p for p in players if not p.startswith("FA")]
+    return league({1: mine, 2: []}, players, {"AAA": [0, 2, 4], "BBB": [1, 3, 5], "CCC": [6]})
+
+
+def test_waivers_value_games_and_drop_the_least_used():
+    snap = free_agents()
+    res = evaluate({"type": "waiver", "roster_id": 1}, snap.snapshot_id, snapshot=snap)
+    assert res.error is None or res.error == ""
+    best = res.waivers.picks[0]
+    # FA1's three games on AAA's off days beat FA2's single (better) game.
+    assert best.add == "FA1" and best.drop == "B3" and best.status == "free agent"
+    assert best.delta > 0
+
+
+def test_recently_dropped_players_wait_a_day():
+    snap = free_agents()
+    snap = Snapshot(**{**snap.__dict__,
+                       "league": dict(snap.league, settings=dict(snap.settings,
+                                                                 waiver_clear_days=2)),
+                       "transactions": [{"status": "complete", "drops": {"FA1": 2},
+                                         "status_updated": 1796601600000}]})  # Dec 6
+    res = evaluate({"type": "waiver", "roster_id": 1}, snap.snapshot_id, snapshot=snap)
+    fa1 = next(p for p in res.waivers.picks if p.add == "FA1")
+    assert fa1.status == "waivers"
+
+
+def test_start_sit_sets_todays_lineup():
+    # Monday: only AAA plays, so all 13 of team 1 have a game. B3 (5) sits in UTIL;
+    # the best benched player who fits UTIL should replace him.
+    snap = free_agents()
+    slots = ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL", "BN", "BN", "BN"]
+    current = ["PG1", "SG1", "SF1", "PF1", "C1", "G1", "F1", "B3"]
+    res = evaluate({"type": "startsit", "roster_id": 1, "live": {"starters": current},
+                    "now": 0}, snap.snapshot_id, snapshot=snap)
+    s = res.startsit
+    assert s.day == TODAY and s.week == 8
+    assert s.start == ["U1"] and s.sit == ["B3"]  # U1 (C, 16) takes UTIL from B3 (5)
+    assert s.gain == 11.0 and [p.slot for p in s.slots] == slots[:8]
+
+
+def test_start_sit_keeps_players_already_in_a_game():
+    snap = free_agents()
+    sched = [dict(g, status="in_game") if g["date"] == TODAY and g["home"] == "AAA" else g
+             for g in snap.schedule]
+    snap = Snapshot(**{**snap.__dict__, "schedule": sched})
+    current = ["PG1", "SG1", "SF1", "PF1", "C1", "G1", "F1", "B3"]
+    res = evaluate({"type": "startsit", "roster_id": 1, "live": {"starters": current},
+                    "now": 0}, snap.snapshot_id, snapshot=snap)
+    s = res.startsit
+    # Monday's AAA game tipped off, so this is Tuesday: nobody on AAA plays then.
+    assert s.day == "2026-12-08"
+    assert any("No games left today" in w for w in s.warnings)
+
+
+def test_start_sit_locks_started_players_today():
+    snap = free_agents()
+    sched = list(snap.schedule) + [{"week": 8, "date": TODAY, "home": "BBB", "away": "YYY",
+                                    "status": "in_game"}]
+    snap = Snapshot(**{**snap.__dict__, "schedule": sched})
+    rosters = [dict(r, players=r["players"] + ["FA1"]) if r["roster_id"] == 1 else r
+               for r in snap.rosters]
+    snap = Snapshot(**{**snap.__dict__, "rosters": rosters})
+    current = ["PG1", "SG1", "SF1", "PF1", "C1", "G1", "F1", "FA1"]
+    res = evaluate({"type": "startsit", "roster_id": 1, "live": {"starters": current},
+                    "now": 0}, snap.snapshot_id, snapshot=snap)
+    s = res.startsit
+    assert s.day == TODAY
+    util = next(p for p in s.slots if p.slot == "UTIL")
+    assert util.player_id == "FA1" and util.locked and s.start == []
 
 
 def test_category_leagues_are_refused():

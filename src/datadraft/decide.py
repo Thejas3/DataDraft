@@ -81,6 +81,7 @@ from .projections import cell, team_weeks  # noqa: E402
 POOL = 50  # §8b: at most the top 50 free agents by ROS points (a prefilter only)
 NON_NESTED_POOL = 20  # assignment-solver layouts narrow the pool (§8b)
 SHOW = 5
+NBA_DROPS = 4  # NBA: drop candidates, the players the daily lineups miss least
 
 
 @dataclass
@@ -134,6 +135,8 @@ def waiver_status(snap, pid: str, drops: dict) -> str:
         cleared = _dt.datetime.fromtimestamp(dropped / 1000, _dt.UTC).date() + _dt.timedelta(days=days)
         if cleared > snap.today:
             return "waivers"
+    if snap.sport == "nba":
+        return "free agent"  # NBA: only recent drops wait; locked games just skip today
     g = _game(snap, pid, snap.current_week)
     if g is not None and g.get("status") not in (None, "pre_game"):
         return "waivers"
@@ -162,7 +165,8 @@ def waivers(snap, matrix: dict, rid: int, *, top: int = SHOW) -> Waivers:
     pool = []
     for p in snap.players:
         info = snap.players[p] or {}
-        if p in taken or info.get("injury_status") in ("IR", "PUP") or ros.get(p, 0) <= 0:
+        if p in taken or info.get("injury_status") in ("IR", "PUP", "OFS", "Out For Season") \
+                or ros.get(p, 0) <= 0:
             continue
         if not _eligible(snap, p, slots):
             continue
@@ -173,15 +177,23 @@ def waivers(snap, matrix: dict, rid: int, *, top: int = SHOW) -> Waivers:
 
     drops = recent_drops(snap)
     evaluators: dict = {}
+    daily = snap.sport == "nba"
 
-    def ev_for(weeks):
-        if weeks not in evaluators:
-            evaluators[weeks] = Evaluator(snap, matrix, weeks)
-        return evaluators[weeks]
+    def ev_for(weeks, day=None):
+        key = (weeks, day if daily else None)
+        if key not in evaluators:
+            evaluators[key] = Evaluator(snap, matrix, weeks, from_day=day or snap.today)
+        return evaluators[key]
 
     base = ev_for(full)
-    starts = {p: sum(1 for w in full if p in base.week(mine, w)[1]) for p in mine}
-    bench = sorted(p for p in mine if starts[p] * 2 < len(full))  # bench for most weeks
+    if daily:
+        # NBA: every player starts some days, so "bench" means the players whose loss
+        # costs the daily lineups least.
+        cost = {p: base.total(mine) - base.total(mine - {p}) for p in mine}
+        bench = sorted(sorted(mine, key=lambda p: (cost[p], p))[:NBA_DROPS])
+    else:
+        starts = {p: sum(1 for w in full if p in base.week(mine, w)[1]) for p in mine}
+        bench = sorted(p for p in mine if starts[p] * 2 < len(full))  # bench most weeks
     room = len(mine) < base.limit
     best: dict = {}
     for x in pool:
@@ -191,7 +203,7 @@ def waivers(snap, matrix: dict, rid: int, *, top: int = SHOW) -> Waivers:
             weeks = horizon(snap, (x,) + ((d,) if d else ()), clears)
             if not weeks:
                 continue
-            ev = ev_for(weeks)
+            ev = ev_for(weeks, clears)
             after = (mine - {d}) | {x} if d else mine | {x}
             gain = ev.total(after) - ev.total(mine)
             if x not in best or gain > best[x][0] + 1e-9:
@@ -200,7 +212,8 @@ def waivers(snap, matrix: dict, rid: int, *, top: int = SHOW) -> Waivers:
     picks = []
     for x, (_, weeks, status) in ranked:
         # Canonical §3 re-score: add, then the full forced-drop search picks the drop.
-        side = ev_for(weeks).side(rid, mine, mine | {x})
+        clears = snap.today + _dt.timedelta(days=1) if status == "waivers" else snap.today
+        side = ev_for(weeks, clears).side(rid, mine, mine | {x})
         if side.delta > 0:
             picks.append(WaiverPick(x, side.forced_drops[0] if side.forced_drops else None,
                                     status, side, weeks))
@@ -231,6 +244,7 @@ class StartSit:
     total: float  # locked actual + open-slot projection
     warnings: list
     live_as_of: str
+    day: str = ""  # NBA: the game day this lineup is for (lineups are set daily)
 
 
 def is_locked(snap, pid: str, now: float, kickoffs: dict) -> bool:
@@ -253,6 +267,24 @@ def start_sit(snap, matrix: dict, rid: int, live: dict, *, now: float, live_as_o
     request time; locked players keep their slot and score their actual points."""
     kickoffs = kickoffs or {}
     week = snap.current_week
+    day = ""
+    if snap.sport == "nba":
+        from . import nba
+
+        day, week = nba.lineup_day(snap)
+
+        def pts(p):
+            return dict(cell(matrix, week, p).days).get(day, 0.0)
+
+        def locked(p):
+            g = nba.game_today(snap, p, day)
+            return g is not None and g.get("status") not in (None, "pre_game")
+    else:
+        def pts(p):
+            return cell(matrix, week, p).points
+
+        def locked(p):
+            return is_locked(snap, p, now, kickoffs)
     slots = starting_slots(snap.roster_positions)
     current = list(live.get("starters") or roster(snap, rid).get("starters") or [])
     current += ["0"] * (len(slots) - len(current))
@@ -261,19 +293,21 @@ def start_sit(snap, matrix: dict, rid: int, live: dict, *, now: float, live_as_o
     picks: list = [None] * len(slots)
     open_idx = []
     for i, (slot, pid) in enumerate(zip(slots, current)):
-        if pid and pid != "0" and is_locked(snap, pid, now, kickoffs):
-            picks[i] = SlotPick(slot, pid, float(actual.get(pid) or 0.0), True, "actual")
+        if pid and pid != "0" and locked(pid):
+            # NBA players_points are week-to-date, not today's: show nothing for them.
+            picks[i] = SlotPick(slot, pid, 0.0 if day else float(actual.get(pid) or 0.0), True,
+                                "in game" if day else "actual")
         else:
             open_idx.append(i)
     locked_ids = {p.player_id for p in picks if p}
-    free = [p for p in mine if p not in locked_ids and not is_locked(snap, p, now, kickoffs)]
-    cands = [Candidate(p, positions(snap.players, p), cell(matrix, week, p).points) for p in free]
+    free = [p for p in mine if p not in locked_ids and not locked(p)]
+    cands = [Candidate(p, positions(snap.players, p), pts(p)) for p in free]
     _, chosen = optimal(cands, [slots[i] for i in open_idx])
     by_slot: dict = {}
     for pid, slot in chosen.items():
         by_slot.setdefault(slot, []).append(pid)
     for s in by_slot.values():
-        s.sort(key=lambda p: (-cell(matrix, week, p).points, p))
+        s.sort(key=lambda p: (-pts(p), p))
     # Keep a current starter in his own slot when he is still recommended for that type.
     for i in open_idx:
         slot, cur = slots[i], current[i]
@@ -297,20 +331,27 @@ def start_sit(snap, matrix: dict, rid: int, live: dict, *, now: float, live_as_o
             out.append(p)
             continue
         c = cell(matrix, week, p) if p else None
-        out.append(SlotPick(slots[i], p, c.points if c else 0.0, False,
+        out.append(SlotPick(slots[i], p, pts(p) if c else 0.0, False,
                             c.source if c else "", c.availability if c else ""))
     now_open = {current[i] for i in open_idx if current[i] and current[i] != "0"}
     rec_open = {out[i].player_id for i in open_idx if out[i].player_id}
-    start = sorted(rec_open - now_open, key=lambda p: -cell(matrix, week, p).points)
-    sit = sorted(now_open - rec_open, key=lambda p: -cell(matrix, week, p).points)
-    gain = round(sum(cell(matrix, week, p).points for p in rec_open)
-                 - sum(cell(matrix, week, p).points for p in now_open), 2)
+    start = sorted(rec_open - now_open, key=lambda p: -pts(p))
+    sit = sorted(now_open - rec_open, key=lambda p: -pts(p))
+    gain = round(sum(pts(p) for p in rec_open)
+                 - sum(pts(p) for p in now_open), 2)
     total = round(sum(p.points for p in out), 2)
     warnings = []
-    if week_over(snap):
+    if day:
+        if day != snap.today.isoformat():
+            warnings.append(f"No games left today; this is the lineup for {day}.")
+        for p in out:
+            if p.player_id and not p.locked and nba.game_today(snap, p.player_id, day) is None:
+                warnings.append(f"{player_name(snap.players, p.player_id)} has no game on "
+                                f"{day}.")
+    elif week_over(snap):
         warnings.append(f"Every week {week} game is final; next week's lineup opens when "
                         "Sleeper rolls the week over.")
-    if status_as_of is not None:
+    if status_as_of is not None and not day:
         for p in out:
             if p.locked or not p.player_id:
                 continue
@@ -321,8 +362,8 @@ def start_sit(snap, matrix: dict, rid: int, live: dict, *, now: float, live_as_o
                 warnings.append(f"{player_name(snap.players, p.player_id)}: status is over "
                                 "12 h old; check inactives before lock.")
     for p in out:
-        if p.player_id and not p.locked and not week_over(snap) and week not in team_weeks(snap, (
+        if not day and p.player_id and not p.locked and not week_over(snap) and week not in team_weeks(snap, (
                 p.player_id if "DEF" in positions(snap.players, p.player_id)
                 else (snap.players.get(p.player_id) or {}).get("team"))):
             warnings.append(f"{player_name(snap.players, p.player_id)} is on bye.")
-    return StartSit(rid, week, out, start, sit, gain, total, warnings, live_as_of)
+    return StartSit(rid, week, out, start, sit, gain, total, warnings, live_as_of, day)

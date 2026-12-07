@@ -1,6 +1,6 @@
 # DataDraft
 
-Trade rulings for Sleeper redraft leagues (NFL, and NBA points leagues for trades). It scores every remaining week with your
+Trade rulings for Sleeper redraft leagues (NFL, and NBA points leagues). It scores every remaining week with your
 league's own scoring and lineup slots, then rules ACCEPT, REJECT, TOSS-UP or COUNTER.
 
 ```
@@ -26,18 +26,25 @@ the ruling and numbers still print.
 
 ## NBA
 
-NBA points leagues get trade rulings (verdict, counteroffer, court arguments, ledger)
-and trade ideas, in the CLI, API, web app and Discord. `datadraft leagues` lists both
+NBA points leagues get trade rulings (verdict, counteroffer, court arguments, ledger),
+trade ideas, waivers and start/sit, in the CLI, API, web app and Discord. `datadraft leagues` lists both
 sports; every other command takes an NBA league id as is.
 
 Sleeper projects NBA games one at a time and lineups are set daily, so a team's week
 is the sum of each game day's best lineup from the players who play that day (PG, SG,
 SF, PF, C, G, F and UTIL slots; multi-position players fit wherever they're eligible).
-Days before a trade could clear are left out. IR and out-for-season zero the rest of
+Games that have tipped off are gone, and each tool counts from its own day: a trade
+from when it clears, a free agent from today, a recently dropped player from tomorrow. IR and out-for-season zero the rest of
 the year; Out zeroes the rest of this week. Trade ideas rank swaps by what each player
 adds to or costs each side's real daily lineups, then rule on the best 100 in full.
 
-Not yet for NBA: waivers, start/sit, playoff odds, grading, and category leagues
+Waivers check the best free agents against the four players your daily lineups would
+miss least, so a player with more games can beat a better one with fewer. Start/sit
+sets the next lineup to lock: today's while any of today's games is still to tip off
+(players already in a game stay put), else the next game day. "Today" is US Eastern,
+as Sleeper's NBA dates are.
+
+Not yet for NBA: playoff odds, grading, and category leagues
 (those are refused rather than valued wrongly). NBA needs no daily build; snapshots
 come straight from Sleeper and reload offline like NFL ones.
 

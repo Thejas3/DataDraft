@@ -159,7 +159,8 @@ def render_startsit(result) -> str:
     snap, s = result.snapshot, result.startsit
     if result.error:
         return f"# Start/Sit: unavailable\n\n{result.error}\n"
-    out = [f"# Start/Sit: {team_name(snap, s.roster_id)}, week {s.week}\n",
+    when_ = f"{s.day} (week {s.week})" if s.day else f"week {s.week}"
+    out = [f"# Start/Sit: {team_name(snap, s.roster_id)}, {when_}\n",
            "| Slot | Player | Pts | Evidence |", "|---|---|---:|---|"]
     for p in s.slots:
         if not p.player_id:
@@ -167,7 +168,8 @@ def render_startsit(result) -> str:
             continue
         name = player_name(snap.players, p.player_id)
         if p.locked:
-            out.append(f"| {p.slot} | {name} LOCKED | {p.points:.1f} | `actual · {s.live_as_of}` |")
+            ev = "`in game`" if s.day else f"`actual · {s.live_as_of}`"
+            out.append(f"| {p.slot} | {name} LOCKED | {p.points:.1f} | {ev} |")
         else:
             c = result.matrix.get(s.week, {}).get(p.player_id)
             out.append(f"| {p.slot} | {name} | {p.points:.1f} | {_chip(c) if c else ''} |")
@@ -176,7 +178,9 @@ def render_startsit(result) -> str:
                    f"{_names(snap, s.sit) or '(nobody)'}: {_signed(s.gain)} projected pts.")
     else:
         out.append("\nYour current lineup is already the best one.")
-    out.append(f"\nProjected total {s.total:.1f} (locked players at actual points). "
+    locked_note = "players already in a game count zero" if s.day else \
+        "locked players at actual points"
+    out.append(f"\nProjected total {s.total:.1f} ({locked_note}). "
                f"Statuses as of {snap.build_as_of}; live scores as of {s.live_as_of}.")
     for wmsg in s.warnings + result.notes:
         out.append(f"\n> {wmsg}")

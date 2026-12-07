@@ -461,7 +461,8 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
             return {"error": res.error, "slots": []}
         s = res.startsit
         cells = res.matrix.get(s.week, {})
-        return {"roster_id": roster_id, "week": s.week, "gain": s.gain, "total": s.total,
+        return {"roster_id": roster_id, "week": s.week, "day": s.day or None,
+                "gain": s.gain, "total": s.total,
                 "start": [player(snap, p) for p in s.start],
                 "sit": [player(snap, p) for p in s.sit],
                 "slots": [{"slot": p.slot, "player": player(snap, p.player_id)

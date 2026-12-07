@@ -14,14 +14,19 @@ fields the engine reads) under ordinary payload keys, so they reload in file and
 Postgres mode alike without the NFL daily build.
 
 Availability (Sleeper cells already reflect most news): IR and Out For Season zero every
-remaining game; Out zeroes the rest of the current week. Days before a trade could
-clear (today + the league's review days) are left out of every lineup.
+remaining game; Out zeroes the rest of the current week.
+
+The matrix holds every game still to tip off (today's games that have started are
+gone). Each Evaluator then starts counting at its own day: when a trade clears (today
++ the league's review days), when a waiver claim or free-agent add takes effect, or
+today for start/sit.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import json
+from zoneinfo import ZoneInfo
 
 from .projections import Cell
 from .scoring import score
@@ -35,6 +40,7 @@ PLAYER_FIELDS = ("full_name", "first_name", "last_name", "position", "fantasy_po
                  "team", "injury_status", "injury_body_part", "injury_notes", "active",
                  "status")
 DEFAULT_REVIEW_DAYS = 1
+EASTERN = ZoneInfo("America/New_York")
 
 
 def trim_players(raw: dict, keep: set) -> dict:
@@ -98,7 +104,9 @@ def build_snapshot(client, league_id: str, league, *, today: dt.date | None = No
         times.append(p.fetched_at)
     snap = Snapshot(
         season=season, current_week=current,
-        today=today or dt.datetime.fromtimestamp(rosters.fetched_at).date(),
+        # Sleeper's NBA game dates are US Eastern: a UTC server would be a day ahead
+        # every evening.
+        today=today or dt.datetime.fromtimestamp(rosters.fetched_at, EASTERN).date(),
         league=league.data, rosters=rosters.data, users=users.data, players=players,
         projections=projections, build_as_of=_iso(min(times)),
         league_as_of=_iso(min(league.fetched_at, rosters.fetched_at)), payload_shas=shas,
@@ -119,18 +127,24 @@ def clears(snap) -> dt.date:
 
 
 def project(snap) -> dict:
-    """{week: {player_id: Cell}}; each cell's points are the week's total and its `days`
-    hold (date, points) per remaining game, after availability."""
-    start = clears(snap)
+    """{week: {player_id: Cell}}; each cell's points are the total of its remaining games
+    and its `days` hold (date, points) per game, after availability."""
+    start = snap.today
     week_end = _week_end(snap)
+    started = {(t, g["date"]) for g in snap.schedule
+               if g.get("status") not in (None, "pre_game") and g.get("date")
+               for t in (g.get("home"), g.get("away"))}
     out = {}
     for week, rows in sorted(snap.projections.items()):
         games: dict = {}
         for r in rows:
             day = r.get("date")
             if not day or dt.date.fromisoformat(day) < start:
-                continue  # played already, or before a trade could clear
+                continue  # played already
             pid = r["player_id"]
+            team = r.get("team") or (snap.players.get(pid) or {}).get("team")
+            if (team, day) in started:
+                continue  # tipped off: locked for today
             pts = round(score(r.get("stats") or {}, snap.scoring), 2)
             status = (snap.players.get(pid) or {}).get("injury_status")
             rule = ""
@@ -155,10 +169,38 @@ def _week_end(snap) -> dt.date | None:
     return max(days) if days else None
 
 
-def first_week(snap) -> int:
-    """The current week counts while any of its games are on or after the clear date."""
-    end = _week_end(snap)
-    return snap.current_week if end is None or end >= clears(snap) else snap.current_week + 1
+def first_week(snap, when: dt.date | None = None) -> int:
+    """The current week counts while any of its games still to tip off are on or after
+    `when` (default: the day a trade would clear)."""
+    when = (when or clears(snap)).isoformat()
+    games = [g for g in snap.schedule if int(g.get("week") or 0) == snap.current_week]
+    if not games:
+        return snap.current_week
+    left = any(g.get("status") in (None, "pre_game") and (g.get("date") or "") >= when
+               for g in games)
+    return snap.current_week if left else snap.current_week + 1
+
+
+def week_over(snap) -> bool:
+    """No game left to tip off this week."""
+    games = [g for g in snap.schedule if int(g.get("week") or 0) == snap.current_week]
+    return bool(games) and all(g.get("status") not in (None, "pre_game") for g in games)
+
+
+def lineup_day(snap) -> tuple[str, int]:
+    """(date, week) of the next lineup to set: today while any of today's games has yet
+    to tip off, else the next day with games."""
+    today = snap.today.isoformat()
+    days = sorted({(g["date"], int(g.get("week") or 0)) for g in snap.schedule
+                   if g.get("date") and g["date"] >= today
+                   and g.get("status") in (None, "pre_game")})
+    return days[0] if days else (today, snap.current_week)
+
+
+def game_today(snap, pid: str, day: str):
+    team = (snap.players.get(pid) or {}).get("team")
+    return next((g for g in snap.schedule if g.get("date") == day
+                 and team in (g.get("home"), g.get("away"))), None)
 
 
 def guard(snap, matrix: dict, week: int) -> None:
@@ -174,9 +216,5 @@ def guard(snap, matrix: dict, week: int) -> None:
 
 
 def unsupported(kind: str) -> str:
-    return {"waiver": "NBA waivers aren't supported yet (NBA covers trades and trade "
-                      "ideas for now)",
-            "startsit": "NBA start/sit isn't supported yet (NBA covers trades and trade "
-                        "ideas for now)",
-            "odds": "NBA playoff odds aren't supported yet (NBA covers trades and trade "
-                    "ideas for now)"}.get(kind, "")
+    return {"odds": "NBA playoff odds aren't supported yet (NBA covers trades, trade "
+                    "ideas, waivers and start/sit for now)"}.get(kind, "")

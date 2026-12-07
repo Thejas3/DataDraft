@@ -162,7 +162,7 @@ def first_week(snap, involved: tuple, clears: dt.date | None = None) -> int:
     if getattr(snap, "sport", "nfl") == "nba":
         from . import nba
 
-        return nba.first_week(snap)  # days before the trade clears are dropped in project
+        return nba.first_week(snap, clears)
     if clears is None:
         review = snap.settings.get("trade_review_days")
         review = DEFAULT_REVIEW_DAYS if review is None else int(review)
@@ -188,6 +188,10 @@ def first_week(snap, involved: tuple, clears: dt.date | None = None) -> int:
 def week_over(snap) -> bool:
     """Every game of the current week is final; Sleeper rolls the week over a day or two
     later, so nothing can change this week's lineups anymore."""
+    if getattr(snap, "sport", "nfl") == "nba":
+        from . import nba
+
+        return nba.week_over(snap)
     games = [g for g in snap.schedule if int(g.get("week", 0)) == snap.current_week]
     return bool(games) and all(g.get("status") == "complete" for g in games)
 
@@ -219,13 +223,19 @@ class Evaluator:
     """Optimal-lineup totals over a fixed horizon, cached per (roster, week) so the
     counteroffer search can re-run delta many times cheaply."""
 
-    def __init__(self, snap, matrix: dict, weeks: tuple):
+    def __init__(self, snap, matrix: dict, weeks: tuple, from_day=None):
+        """from_day (NBA): the first day that counts, a date or ISO string. Default: the
+        day a trade would clear."""
         self.snap, self.matrix, self.weeks = snap, matrix, weeks
         self.slots = starting_slots(snap.roster_positions)
         self.limit = active_limit(snap)
         self._cache: dict = {}
         self._days: dict = {}  # NBA: (players with a game, date) -> one day's lineup
         self.daily = getattr(snap, "sport", "nfl") == "nba"
+        if self.daily:
+            from . import nba
+
+            self.from_day = str(from_day or nba.clears(snap))
 
     def week(self, players: frozenset, week: int) -> tuple[float, dict]:
         key = (players, week)
@@ -244,7 +254,8 @@ class Evaluator:
         by_day: dict = {}
         for p in players:
             for day, pts in cell(self.matrix, week, p).days:
-                by_day.setdefault(day, []).append((p, pts))
+                if day >= self.from_day:
+                    by_day.setdefault(day, []).append((p, pts))
         total, counts = 0.0, {}
         for day, games in by_day.items():
             key = (frozenset(p for p, _ in games), day)
@@ -265,7 +276,8 @@ class Evaluator:
         days = sorted({g["date"] for g in self.snap.schedule
                        if int(g.get("week") or 0) == week and g.get("date")
                        and any(cell(self.matrix, week, p).days for p in players)})
-        played = {d for p in players for d, _ in cell(self.matrix, week, p).days}
+        played = {d for p in players for d, _ in cell(self.matrix, week, p).days
+                  if d >= self.from_day}
         out: dict = {}
         for day in days:
             if day not in played:
