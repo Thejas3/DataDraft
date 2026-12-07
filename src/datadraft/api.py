@@ -30,7 +30,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import db
-from .engine import copy_dm, evaluate, grade_ledger, grade_min_weeks, player_name, player_profile, positions
+from .engine import BAND, copy_dm, evaluate, grade_ledger, grade_min_weeks, player_name, player_profile, positions
 from .ingest import FetchError, SleeperClient
 from .snapshot import NoBuild, build_snapshot, load_snapshot
 
@@ -369,6 +369,25 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
                            if snap.xwalk else None}
                           for p in w.picks],
                 "checked_at": snap.league_as_of, "notes": res.notes,
+                "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of}}
+
+    @app.get("/api/leagues/{league_id}/trade-ideas")
+    def get_trade_ideas(roster_id: int, league_id: str = Depends(league)):
+        """§8: up to three trades that help both lineups, for this roster."""
+        snap = build_snapshot(client(), league_id)
+        roster_or_404(snap, roster_id)
+        res = evaluate({"type": "finder", "roster_id": roster_id}, snap.snapshot_id,
+                       snapshot=snap)
+        if res.error:
+            return {"error": res.error, "ideas": []}
+        f = res.finds
+        return {"roster_id": roster_id, "weeks": list(f.weeks), "needs": f.needs,
+                "considered": f.considered, "scanned": f.scanned,
+                "ideas": [dict(_trade(snap, i.delta), fills=i.fills,
+                               verdict="ACCEPT" if i.delta.me.delta >= BAND else "TOSS-UP",
+                               uneven=len(i.trade.give) != len(i.trade.get))
+                          for i in f.picks],
+                "notes": res.notes,
                 "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of}}
 
     @app.get("/api/leagues/{league_id}/startsit")

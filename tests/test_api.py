@@ -203,6 +203,25 @@ def test_waivers_startsit_and_player_routes(world):
     assert t.get("/api/leagues/fixture/players/nobody").status_code == 404
 
 
+def test_trade_ideas_help_both_lineups_and_open_as_rulings(world):
+    t = logged_in(world)
+    assert t.get("/api/leagues/fixture/trade-ideas?roster_id=99").status_code == 404
+    out = t.get("/api/leagues/fixture/trade-ideas?roster_id=1").json()
+    assert out["needs"] and 0 < out["scanned"] <= out["considered"]
+    assert out["ideas"], "the recorded league has trades that help team 1"
+    for i in out["ideas"]:
+        assert i["me"]["delta"] > 0 and i["them"]["delta"] > 0
+        assert i["verdict"] in ("ACCEPT", "TOSS-UP") and i["fills"]
+    idea = out["ideas"][0]
+    r = t.post("/api/leagues/fixture/rulings",
+               json={"give": [p["id"] for p in idea["give"]],
+                     "get": [p["id"] for p in idea["get"]]}).json()
+    assert r["trade"]["me"]["delta"] == idea["me"]["delta"]  # same canonical numbers
+    assert r["verdict"] in ("ACCEPT", "TOSS-UP", "COUNTER")
+    assert app_client(world).get("/api/leagues/fixture/trade-ideas?roster_id=1") \
+        .status_code == 401
+
+
 def test_caveats_follow_the_fixed_severity_order():
     from types import SimpleNamespace
 
