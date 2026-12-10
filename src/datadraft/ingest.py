@@ -141,8 +141,11 @@ class SleeperClient:
             return got
         data = {**got.data, "season": current, "preview_season": own,
                 "settings": {**(got.data.get("settings") or {}), "trade_deadline": 0}}
-        sha = self.store.put(f"preview:/v1/league/{league_id}",
-                             json.dumps(data, sort_keys=True).encode(), got.fetched_at)
+        raw = json.dumps(data, sort_keys=True).encode()
+        key, sha = f"preview:/v1/league/{league_id}", hashlib.sha256(raw).hexdigest()
+        stored = self.store.latest(key)
+        if stored is None or stored.sha != sha:  # not once per page view
+            self.store.put(key, raw, got.fetched_at)
         return Fetched(data, sha, got.fetched_at, got.stale)
 
     def rosters(self, league_id: str) -> Fetched:
