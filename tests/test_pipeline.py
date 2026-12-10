@@ -261,3 +261,24 @@ def test_nba_leagues_are_left_out_of_the_daily_build(pg, recorded_raw):
         run_daily(pg, client, ["fixture"], nflverse=fake_nflverse, history=fake_history,
                   now=Clock())
     assert pg.execute("select count(*) from builds").fetchone()[0] == 0
+
+
+def test_a_next_season_league_is_skipped_without_blocking_the_others(pg, recorded_raw):
+    from datadraft.pipeline import NothingToBuild
+
+    client = FakeSleeper(db.PgPayloadStore(pg), recorded_raw, Clock())
+    upcoming = str(int(recorded_raw["season"]) + 1)
+    client.routes["/v1/league/next"] = dict(client.routes["/v1/league/fixture"], season=upcoming)
+    client.routes["/v1/league/next/rosters"] = [{"roster_id": 1, "players": None}]
+
+    def run(ids):
+        return run_daily(pg, client, ids, nflverse=fake_nflverse, history=fake_history,
+                         now=Clock())
+
+    with pytest.raises(NothingToBuild, match=f"league next: it plays the {upcoming} season"):
+        run(["next"])
+    assert pg.execute("select count(*) from builds").fetchone()[0] == 0
+
+    rep = run(["next", "fixture"])
+    assert current(pg) == rep.build_id
+    assert list(rep.guard) == ["fixture"] and list(rep.skipped) == ["next"]

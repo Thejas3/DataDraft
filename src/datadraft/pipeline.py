@@ -29,7 +29,7 @@ KEEP_PLAYER = ("first_name", "last_name", "full_name", "position", "fantasy_posi
 
 
 class NothingToBuild(Exception):
-    """Every configured league is NBA: nothing for the daily build to do."""
+    """Every configured league is NBA or plays another season: nothing to build today."""
 
 
 class BuildError(Exception):
@@ -44,6 +44,7 @@ class BuildReport:
     guard: dict
     unmatched: list = field(default_factory=list)
     pruned: dict = field(default_factory=dict)
+    skipped: dict = field(default_factory=dict)  # league id -> why it was left out
 
 
 def _projects(stats: dict) -> bool:
@@ -64,14 +65,22 @@ def run_daily(c, client: SleeperClient, league_ids: list[str], *, nflverse=load_
     state = client.state()
     season = str(state.data.get("season"))
     week = int(state.data.get("display_week") or state.data.get("week") or 1)
-    leagues = {}
+    leagues, skipped = {}, {}
     for lid in league_ids:
         league, rosters = client.league(lid), client.rosters(lid)
         if not league.data or not rosters.data:
             raise BuildError(f"Sleeper has no league {lid} (or it has no rosters)")
         if (league.data.get("sport") or "nfl") != "nfl":
             continue  # NBA snapshots come straight from Sleeper; the build is NFL only
+        league_season = str(league.data.get("season") or season)
+        if league_season != season:
+            # Sleeper opens next season's leagues before this one ends. One of them must
+            # not stop the build for the leagues playing now.
+            skipped[lid] = f"it plays the {league_season} season and Sleeper is on {season}"
+            continue
         leagues[lid] = (league, rosters)
+    if not leagues and skipped:
+        raise NothingToBuild("; ".join(f"league {lid}: {why}" for lid, why in skipped.items()))
     if not leagues:
         raise NothingToBuild("no NFL leagues configured; NBA leagues need no daily build")
 
@@ -159,7 +168,7 @@ def run_daily(c, client: SleeperClient, league_ids: list[str], *, nflverse=load_
                   "on conflict (one) do update set build_id = excluded.build_id, "
                   "flipped_at = now()", (build_id,))
     pruned = prune(c, now())
-    return BuildReport(build_id, weeks, counts, guard, unmatched, pruned)
+    return BuildReport(build_id, weeks, counts, guard, unmatched, pruned, skipped)
 
 
 def _validate(c, build_id: str, weeks: list, frames: dict) -> None:

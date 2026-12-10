@@ -402,6 +402,8 @@ def cmd_pipeline(args) -> int:
     print(f"  rostered players with no nflverse match: {len(rep.unmatched)}")
     for lid, g in rep.guard.items():
         print(f"  guard {lid}: {g}")
+    for lid, why in rep.skipped.items():
+        print(f"  skipped {lid}: {why}")
     print("  pruned " + ", ".join(f"{k} {v}" for k, v in rep.pruned.items()))
     return 0
 
