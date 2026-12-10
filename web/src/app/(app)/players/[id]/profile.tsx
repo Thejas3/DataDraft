@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLeague } from "@/components/league";
 import { when } from "@/lib/format";
+import { nflTeam, teamVars } from "@/lib/teams";
 import { useApi } from "@/lib/hooks";
 
 type Profile = {
@@ -27,10 +28,13 @@ export function Profile({ id }: { id: string }) {
   const last6 = data.usage.slice(-6);
   return (
     <>
-      <h1 style={{ fontSize: "clamp(40px, 6vw, 64px)" }}>{data.name}</h1>
-      <p className="slate" style={{ marginTop: 8 }}>
-        {data.positions.join("/")} · {data.team ?? "FA"}{data.team_name && <> · on {data.team_name}</>}
-      </p>
+      <header className="slab hero" style={teamVars(data)}>
+        <h1>{data.name}</h1>
+        <p className="from">
+          {data.positions.join("/")}, {nflTeam(data)?.name ?? data.team ?? "free agent"}
+          {data.team_name && <><br />On {data.team_name}</>}
+        </p>
+      </header>
       {data.injury_status ? (
         <p className="notice n-warn">
           <b>{data.injury_status}</b>{data.injury_body_part && <> ({data.injury_body_part})</>}

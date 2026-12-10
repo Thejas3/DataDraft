@@ -158,16 +158,80 @@ input[type="text"], input[type="password"], input[type="search"], select {
   .cols .col.hidden-phone { display: none; }
 }
 
+/* --- team colors: variables come from lib/teams.ts --- */
+.team { color: var(--day, var(--slate)); font-weight: 600; }
+[data-theme="dark"] .team { color: var(--night, var(--slate)); }
+.posteam { font-size: 15px; white-space: nowrap; }
+.pname { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1.1; margin-right: 10px; text-decoration: none; }
+a.pname:hover { text-decoration: underline; }
+
+/* A slab is painted in the team's color with its second color as the edge. */
+.slab { --g: var(--tg, var(--tossup-tint)); position: relative; background: var(--g); color: var(--tt, var(--ink)); border: 0; border-bottom: 6px solid var(--trim, var(--slate)); }
+.slab .from { font-weight: 600; font-size: 15px; }
+.slab.hero { border-radius: var(--r-md); padding: var(--s6) var(--s4) var(--s4); margin-bottom: var(--s4); }
+.slab.hero .from { margin: var(--s3) 0 0; }
+
+/* --- the stage: two ends of one field --- */
+.stage { display: grid; grid-template-columns: 1fr 1fr; }
+.end { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; }
+.end + .end { border-left: 2px solid var(--gold); }
+.endhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px var(--s4); }
+.slabs { flex: 1; display: flex; flex-direction: column; min-height: 190px; }
+.stage .slab { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; width: 100%; padding: 14px var(--s4) 10px; font: 16px/1.3 var(--body); }
+.stage .first { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1; }
+/* Big Shoulders 800 runs about .46em a letter, so a name always fits its end. */
+.stage .last { font-family: var(--display); font-weight: 800; font-size: min(92px, calc(175cqi / var(--len))); line-height: .95; white-space: nowrap; }
+.end[data-many] .last { font-size: min(44px, calc(175cqi / var(--len))); }
+.stage button.slab { cursor: pointer; }
+.stage .off { position: absolute; top: 10px; right: 14px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.stage .slab:focus-visible { outline: 3px solid var(--tt, var(--focus)); outline-offset: -6px; }
+.bare { flex: 1; margin: 0; display: grid; place-items: center; text-align: center; padding: var(--s4); color: var(--slate);
+  background: repeating-linear-gradient(90deg, var(--hairline) 0 1px, transparent 1px 10%); text-wrap: balance; }
+.bare span { background: var(--surface); padding: 4px 10px; }
+@media (prefers-reduced-motion: no-preference) { .js .slab.paint { animation: paint 320ms var(--ease-out) both; } }
+@keyframes paint { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.endhead .act { margin-left: auto; font-size: 15px; }
+/* The verdict still owns the ruling page, so its stage is shorter. */
+.compact .slabs { min-height: 132px; }
+.compact .last { font-size: min(64px, calc(175cqi / var(--len))); }
+.evalbar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--s3); padding: var(--s3) 0; margin-top: var(--s4); background: var(--paper); border-top: 1px solid var(--hairline); }
+@media (max-width: 767px) {
+  .endhead { padding: 10px 12px; }
+  .slabs { min-height: 104px; }
+  .compact .slabs { min-height: 92px; }
+  .compact .last { font-size: min(40px, calc(175cqi / var(--len))); }
+  .compact .slab { padding: 8px 12px 6px; }
+  .evalbar { bottom: 57px; padding: 10px 0; flex-wrap: nowrap; }
+  .evalbar .slate { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .slot .posteam, .wrow .posteam { display: block; }
+  .stage .slab { padding: 10px 12px 8px; }
+  .stage .first { font-size: 17px; }
+  .slab .from { font-size: 14px; }
+  .stage .off { display: none; }
+}
+
 /* --- trade entry (D32) --- */
-.entry { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
-.entry .side h3 { margin-bottom: var(--s3); }
-.picklist { list-style: none; margin: var(--s3) 0 0; padding: 0; max-height: 420px; overflow: auto; border-top: 1px solid var(--hairline); }
-.picklist button { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: var(--s3); min-height: 44px; padding: 8px 4px; background: transparent; border: 0; border-bottom: 1px solid var(--hairline); color: var(--ink); font: 16px var(--body); cursor: pointer; }
+.entry { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); margin-top: var(--s5); }
+.entry .side { min-width: 0; }
+.entry .side h3 { margin-bottom: var(--s2); }
+.picklist { list-style: none; margin: var(--s3) 0 0; padding: 0; border-top: 1px solid var(--hairline); }
+.picklist button { width: 100%; text-align: left; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 2px 8px; min-height: 48px; padding: 8px; background: transparent; border: 0; border-bottom: 1px solid var(--hairline); color: var(--ink); font: 16px/1.3 var(--body); cursor: pointer; }
+.picklist .pos { color: var(--slate); font-size: 14px; font-weight: 600; }
+.picklist .team { font-size: 15px; }
 .picklist button:hover { background: var(--tossup-tint); }
-.picklist button[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--gold); }
-.selected { display: flex; flex-wrap: wrap; gap: var(--s2); min-height: 32px; margin-top: var(--s3); }
-.pill-x { font: 600 14px var(--body); background: var(--tossup-tint); color: var(--ink); border: 0; border-radius: var(--r-sm); padding: 6px 10px; cursor: pointer; }
-@media (max-width: 767px) { .entry { grid-template-columns: 1fr; } }
+.picklist button[aria-pressed="true"] { background: var(--tg, var(--tossup-tint)); color: var(--tt, var(--ink)); }
+.picklist button[aria-pressed="true"] :is(.team, .pos, .tag) { color: inherit; border-color: currentColor; }
+@media (max-width: 767px) {
+  .entry { grid-template-columns: 1fr; }
+  .picklist button { grid-template-columns: 44px 1fr; }
+  .picklist button > :last-child { grid-column: 2; }
+}
+
+/* --- players, filed by NFL team --- */
+.clubs { columns: 3 280px; column-gap: var(--s5); margin-top: var(--s5); }
+.clubs section { break-inside: avoid; padding-bottom: var(--s4); }
+.clubs ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.clubs li { border-top: 1px solid var(--hairline); padding: 9px 0; }
 
 /* --- lists: waivers, start/sit, players --- */
 .list { list-style: none; margin: var(--s4) 0 0; padding: 0; border-top: 1px solid var(--hairline); }

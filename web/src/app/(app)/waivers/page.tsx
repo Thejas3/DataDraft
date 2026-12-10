@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { NeedTeam, useLeague } from "@/components/league";
-import { pos, signed, spoken, when } from "@/lib/format";
+import { PosTeam } from "@/components/team";
+import { signed, spoken, when } from "@/lib/format";
 import { reason, type WaiverPick as Pick } from "@/lib/waivers";
 import { useApi } from "@/lib/hooks";
 
@@ -32,8 +33,10 @@ function WaiverList() {
               {data.picks.map((p) => (
                 <li key={p.add.id} className="wrow">
                   <div>
-                    <b>Add <Link href={`/players/${p.add.id}`}>{p.add.name}</Link></b> <span className="slate">{pos(p.add)} · {p.add.team ?? "FA"}</span>
-                    {" · "}{p.drop ? <>Drop {p.drop.name}</> : <>open roster spot</>}
+                    <span className="slate">Add</span>{" "}
+                    <Link className="pname" href={`/players/${p.add.id}`}>{p.add.name}</Link>
+                    <PosTeam p={p.add} />
+                    <div style={{ marginTop: 6 }}>{p.drop ? <>Drop <b>{p.drop.name}</b> <PosTeam p={p.drop} /></> : "You have an open roster spot"}</div>
                     <div className="row" style={{ gap: 8, marginTop: 6 }}>
                       <span className="tag">{p.status === "waivers" ? "Waivers" : "Free agent"}</span>
                       {p.status === "waivers" && <span className="small slate">best add if you win the claim</span>}

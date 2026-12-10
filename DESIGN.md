@@ -131,6 +131,7 @@ components:
 - Gold appears only as a thin rule: never fill, never text on light.
 - Numbers are signed, one decimal, tabular, with units.
 - Every claim carries a mono evidence chip.
+- Trade Court's stage paints each traded player in his NFL team's colors.
 
 ## Colors
 
@@ -143,6 +144,12 @@ components:
 - `accent` (gold) marks state and place only: the active tab underline, the wordmark rule, the reading-progress bar, card trim and highlighted evidence. Gold on paper is 3.99:1, so it must never carry text.
 - Verdicts: each verdict pairs its ink with a tint at most 5% strength, plus a word and a shape icon (✓ ⇄ ≈ ✕ ! ∅). A verdict is never shown by color alone. All verdict inks are ≥ 5.3:1 on their tint and ≥ 5.7:1 on paper.
 - Gain/loss: `success` and `error` (≥ 6:1 on paper), and `night-gain` / `night-loss` (≥ 7:1 on night-paper).
+
+**Team colors:** NFL team colors identify a player's real team and nothing else. They live in `web/src/lib/teams.ts`.
+- Team names are always written out and set in the team's color. Each has a day and a night ink, moved toward black or white only until it reaches 4.5:1 on the hardest page ground.
+- Solid team color appears in three places: stage slabs, a picked roster row, and the player profile header. Text on it is white or near-black, whichever reaches 4.5:1.
+- No team logos. NBA leagues use plain ink.
+- Verdict and gain/loss colors never change with the team.
 
 **Night mode:** keeps the hierarchy by lightening inks and darkening tints, never by inverting values. The card stays navy in both modes.
 
@@ -162,7 +169,7 @@ components:
 
 - **Grid:** 12 columns, max width 1120px, 16px side gutter. Desktop at ≥ 1024px; phone layout below 768px; tablet uses the phone layout at a wider measure.
 - **Trade Court (desktop):**
-  1. Trade summary line
+  1. The stage: "You give" and "You get" side by side, split by a gold rule
   2. Verdict band: full width, with a 4px verdict-colored top rule and a faint tint fading to surface
   3. Action row
   4. FOR | AGAINST | Evidence rail (280px), split by 1px hairlines
@@ -190,6 +197,11 @@ components:
   - the icon sits before the word
   - `role="img"` with an aria-label "Verdict: Accept"
   - static and upright-tilted under reduced motion
+- **Stage:**
+  - one slab per player: team-color ground, 6px edge in the team's second color, first name small, last name as large as fits
+  - slabs wipe in over 320ms when picked; on the ruling page they are shorter and don't animate, so the stamp stays the one authored moment
+  - an empty end shows faint yard lines and says what to do next
+  - while building a trade, Evaluate stays in a bar at the bottom of the screen
 - **Buttons:**
   - Primary: navy fill, white text, 44px min height; hover `#1C2A40`; active translateY(1px); focus-visible 3px ring in `info`; disabled at 40% opacity with `not-allowed`.
   - Secondary: a 1px ink border.
@@ -240,3 +252,4 @@ components:
 | 2026-10-29 | Navy/paper/gold replaces flag-yellow/pastels | User found the first palette childish and wanted something traditional and professional |
 | 2026-10-29 | Scroll-driven reveals, stamp landing, count-up | User asked for a current feel with scroll animation; limited to stamp and count-up on daily app screens |
 | 2026-10-29 | Big Shoulders Stencil (stamp), Big Shoulders Display, Atkinson Hyperlegible Next/Mono | Converged with an independent Claude subagent proposal; Atkinson for legibility in glare; user confirmed fonts |
+| 2026-12-10 | Team-colored stage, and team names in team colors | User asked for a more immersive UI with each player's team in its own color; they chose the stage over a full-page color takeover, keeping paper, navy and the stamp |

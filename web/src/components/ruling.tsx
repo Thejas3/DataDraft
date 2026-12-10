@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Argument, Court, Evidence, Ruling, TradeOut } from "@/lib/api";
 import { names, signed, spoken, when } from "@/lib/format";
+import { Stage } from "./team";
 import { CountUp, Stamp, verdictClass } from "./verdict";
 
 type Props = {
@@ -35,12 +36,16 @@ export function RulingView({ ruling, court, courtError, onCopy, onShare, publicV
 
   return (
     <article className="court" aria-labelledby="ruling-h">
-      <div className="summary">
+      {shownTrade && (
+        <Stage compact give={{ title: "You give", players: shownTrade.give }}
+               get={{ title: "You get", note: <>from {shownTrade.them.team}</>, players: shownTrade.get,
+                      action: !publicView && <Link href="/court">Edit</Link> }} />
+      )}
+      <div className={shownTrade ? "sr-only" : "summary"}>
         <span id="ruling-h">
-          {shownTrade ? <>You send <b>{names(shownTrade.give)}</b> for <b>{names(shownTrade.get)}</b> from {shownTrade.them.team}</>
-            : "Trade ruling"}
+          {shownTrade ? <>{names(shownTrade.give)} for {names(shownTrade.get)}</> : "Trade ruling"}
         </span>
-        {!publicView && <Link href="/court">Edit</Link>}
+        {!publicView && !shownTrade && <Link href="/court">Edit</Link>}
       </div>
 
       <div className={`band ${verdictClass(r.verdict)}`}>

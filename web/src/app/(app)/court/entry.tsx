@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { NeedTeam, useLeague } from "@/components/league";
+import { Stage, TeamName } from "@/components/team";
 import { api, ApiError, type Player, type Ruling, type Team } from "@/lib/api";
 import { names, pos, VERDICTS, when } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
+import { nflTeam, teamVars } from "@/lib/teams";
 
 type Recent = { slug: string; verdict: Ruling["verdict"]; trade: Ruling["trade"]; created_at: string };
 
@@ -49,10 +51,22 @@ function Entry() {
         <h2 style={{ margin: 0 }}>Trade Court</h2>
         <Link className="btn btn-secondary" href="/court/ideas">Find trades for me</Link>
       </div>
+      <div className="court">
+        <Stage
+          give={{ title: "You give", players: pick(mine, give), empty: "Tap players on your roster to send them.",
+                  onRemove: (id) => setGive(give.filter((x) => x !== id)) }}
+          get={{ title: "You get", note: them && <>from {them.name}</>, players: them ? pick(them, get) : [],
+                 empty: them ? `Tap who you want from ${them.name}.` : "Choose a team to trade with, then who you want.",
+                 onRemove: (id) => setGet(get.filter((x) => x !== id)) }}
+        />
+      </div>
       <div className="entry">
-        <Side title="You give" team={mine} picked={give} onPick={setGive} />
-        <section className="side" aria-labelledby="get-h">
-          <h3 id="get-h">You get</h3>
+        <section className="side" aria-labelledby="mine-h">
+          <h3 id="mine-h">{mine.name}</h3>
+          <Roster team={mine} picked={give} onPick={setGive} />
+        </section>
+        <section className="side" aria-labelledby="them-h">
+          <h3 id="them-h">{them?.name ?? "Their roster"}</h3>
           <label className="field" htmlFor="them">Trade with
             <select id="them" value={themId ?? ""} onChange={(e) => { setThemId(Number(e.target.value)); setGet([]); }}>
               <option value="" disabled>Pick a team</option>
@@ -61,14 +75,16 @@ function Entry() {
               ))}
             </select>
           </label>
-          {them && <Side team={them} picked={get} onPick={setGet} bare />}
+          {them && <Roster key={them.roster_id} team={them} picked={get} onPick={setGet} />}
         </section>
       </div>
-      <div className="row" style={{ marginTop: 32 }}>
+      <div className="evalbar">
         <button className="btn btn-primary" disabled={busy || !give.length || !get.length} onClick={evaluate}>
           {busy ? "Ruling…" : "Evaluate"}
         </button>
-        {(!give.length || !get.length) && <span className="slate">Pick a team and players to trade.</span>}
+        <span className="slate">
+          {give.length && get.length && them ? <>{names(pick(mine, give))} for {names(pick(them, get))}</> : "Pick at least one player on each side."}
+        </span>
       </div>
       {error && (
         <p className="notice n-err row" role="alert" style={{ marginTop: 16 }}>
@@ -98,49 +114,41 @@ function Entry() {
   );
 }
 
-function Side({ title, team, picked, onPick, bare }: {
-  title?: string; team: Team; picked: string[]; onPick: (ids: string[]) => void; bare?: boolean;
-}) {
+/** The picked players, in the order they were picked. */
+function pick(team: Team, ids: string[]): Player[] {
+  return ids.flatMap((id) => team.players.find((p) => p.id === id) ?? []);
+}
+
+const ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
+const rank = (p: Player) => { const i = ORDER.indexOf(p.positions[0]); return i < 0 ? ORDER.length : i; };
+
+function Roster({ team, picked, onPick }: { team: Team; picked: string[]; onPick: (ids: string[]) => void }) {
   const [q, setQ] = useState("");
   const id = `filter-${team.roster_id}`;
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
-    return team.players.filter((p) => !p.reserve && (!k || p.name.toLowerCase().includes(k)))
-      .sort((a, b) => a.positions.join().localeCompare(b.positions.join()) || a.name.localeCompare(b.name));
+    const hit = (p: Player) => !k || p.name.toLowerCase().includes(k) || (nflTeam(p)?.name.toLowerCase().includes(k) ?? false);
+    return team.players.filter((p) => !p.reserve && hit(p))
+      .sort((a, b) => rank(a) - rank(b) || pos(a).localeCompare(pos(b)) || a.name.localeCompare(b.name));
   }, [team, q]);
   const toggle = (p: Player) => onPick(picked.includes(p.id) ? picked.filter((x) => x !== p.id) : [...picked, p.id]);
-  const byId = new Map(team.players.map((p) => [p.id, p]));
-  const body = (
+  return (
     <>
-      <div className="selected" aria-label={`Selected from ${team.name}`}>
-        {picked.map((pid) => (
-          <button key={pid} className="pill-x" onClick={() => onPick(picked.filter((x) => x !== pid))}
-                  aria-label={`Remove ${byId.get(pid)?.name}`}>
-            {byId.get(pid)?.name} ✕
-          </button>
-        ))}
-      </div>
-      <label className="field" htmlFor={id} style={{ marginTop: 12 }}>Filter {team.name}
+      <label className="field" htmlFor={id} style={{ marginTop: 12 }}>Filter by player or NFL team
         <input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       <ul className="picklist">
         {shown.map((p) => (
           <li key={p.id}>
-            <button aria-pressed={picked.includes(p.id)} onClick={() => toggle(p)}>
-              <span>{p.name}{p.injury_status && <span className="tag" style={{ marginLeft: 8 }}>{p.injury_status}</span>}</span>
-              <span className="slate">{pos(p)} · {p.team ?? "FA"}</span>
+            <button aria-pressed={picked.includes(p.id)} onClick={() => toggle(p)} style={teamVars(p)}>
+              <span className="pos">{pos(p)}</span>
+              <span><b>{p.name}</b>{p.injury_status && <span className="tag" style={{ marginLeft: 8 }}>{p.injury_status}</span>}</span>
+              <TeamName p={p} />
             </button>
           </li>
         ))}
+        {!shown.length && <li className="slate" style={{ padding: "12px 4px" }}>No one on this roster matches.</li>}
       </ul>
     </>
-  );
-  if (bare) return body;
-  return (
-    <section className="side" aria-labelledby={`${id}-h`}>
-      <h3 id={`${id}-h`}>{title}</h3>
-      <p className="slate small" style={{ margin: 0 }}>{team.name}</p>
-      {body}
-    </section>
   );
 }

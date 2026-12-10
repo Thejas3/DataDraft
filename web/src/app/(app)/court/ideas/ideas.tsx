@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NeedTeam, useLeague } from "@/components/league";
+import { PosTeam } from "@/components/team";
 import { api, ApiError, type Ruling, type TradeOut, type Verdict } from "@/lib/api";
-import { names, signed, spoken, VERDICTS } from "@/lib/format";
+import { signed, spoken, VERDICTS } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 
 type Idea = TradeOut & { fills: string[]; verdict: Verdict; uneven: boolean };
@@ -79,8 +80,10 @@ function IdeaRow({ idea }: { idea: Idea }) {
   return (
     <li className="wrow">
       <div>
-        <div><span className="slate">Send</span> <b>{names(idea.give)}</b></div>
-        <div><span className="slate">Get</span> <b>{names(idea.get)}</b> <span className="slate">from {idea.them.team}</span></div>
+        <div className="slate">Send</div>
+        {idea.give.map((p) => <div key={p.id}><span className="pname">{p.name}</span><PosTeam p={p} /></div>)}
+        <div className="slate" style={{ marginTop: 8 }}>Get from {idea.them.team}</div>
+        {idea.get.map((p) => <div key={p.id}><span className="pname">{p.name}</span><PosTeam p={p} /></div>)}
         <div className="row" style={{ gap: 8, marginTop: 6 }}>
           <span className={`tag v-${v.token} vword`}>Likely {v.word}</span>
           {idea.fills.map((f) => <span key={f} className="tag">fills {f}</span>)}

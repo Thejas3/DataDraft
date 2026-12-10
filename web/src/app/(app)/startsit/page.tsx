@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { NeedTeam, useLeague } from "@/components/league";
+import { PosTeam } from "@/components/team";
 import type { Player } from "@/lib/api";
 import { names, signed, when } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -43,7 +44,8 @@ function Lineup() {
                 <span>
                   {s.player ? (
                     <>
-                      <Link href={`/players/${s.player.id}`}>{s.player.name}</Link>
+                      <Link className="pname" href={`/players/${s.player.id}`}>{s.player.name}</Link>
+                      <PosTeam p={s.player} />
                       {s.locked && <span className="tag" style={{ marginLeft: 6 }}>Locked</span>}
                       {s.player.injury_status && <span className="tag" style={{ marginLeft: 6 }}>{s.player.injury_status}</span>}
                       <span className="mono slate" style={{ display: "block" }}>
