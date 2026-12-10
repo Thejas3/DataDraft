@@ -105,10 +105,15 @@ def error(text: str) -> dict:
     return message(f"⚠️ {_clean(text)}")
 
 
+def _preview(body: dict) -> list:
+    return [{"name": "Preview", "value": _clean(body["preview"])}] if body.get("preview") else []
+
+
 def ruling(body: dict, url: str | None) -> dict:
     v = body["verdict"]
     t = body.get("trade")
-    embed = {"title": f"{ICONS.get(v, '')} {v}", "color": COLORS.get(v, GOLD), "fields": []}
+    embed = {"title": f"{ICONS.get(v, '')} {v}", "color": COLORS.get(v, GOLD),
+             "fields": _preview(body)}
     if t:
         embed["description"] = (f"**{_clean(t['me']['team'])}** sends {_names(t['give'])} to "
                                 f"**{_clean(t['them']['team'])}** for {_names(t['get'])}.")
@@ -125,7 +130,7 @@ def ruling(body: dict, url: str | None) -> dict:
         embed["fields"].append({"name": "Counteroffer", "value": (
             f"Send {_names(c['give'])} for {_names(c['get'])}: "
             f"{_signed(c['me']['delta'])} for you, {_signed(c['them']['delta'])} for them")})
-    if body.get("caveat"):
+    if body.get("caveat") and body["caveat"] != body.get("preview"):
         embed["fields"].append({"name": "Caveat", "value": _clean(body["caveat"])})
     if url:
         embed["url"] = url
@@ -148,6 +153,7 @@ def odds(body: dict, top: int = 12) -> dict:
     w = body["weeks"]
     return message(embeds=[{
         "title": "Playoff odds", "color": GOLD, "description": "\n".join(lines),
+        "fields": _preview(body),
         "footer": {"text": f"{body['sims']:,} simulated seasons, weeks {w[0]}–{w[-1]} · "
                            f"top {k} make it"}}])
 
@@ -165,7 +171,7 @@ def ideas(body: dict, team: str) -> dict:
     needs = ", ".join(body["needs"]) or "none"
     return message(embeds=[{"title": f"Trade ideas for {_clean(team)}", "color": GOLD,
                             "description": f"Weak spots: {needs}. Run `/trade` on one for "
-                                           "the full ruling.", "fields": fields}])
+                                           "the full ruling.", "fields": _preview(body) + fields}])
 
 
 def receipts(body: dict, top: int = 5) -> dict:

@@ -10,7 +10,7 @@ export async function generateMetadata(props: PageProps<"/c/[slug]">): Promise<M
   const r = await publicRuling(slug);
   if (!r) return { title: "Ruling not found", robots: { index: false } };
   const title = r.trade ? `${VERDICTS[r.verdict].word}: ${names(r.trade.give)} for ${names(r.trade.get)}` : VERDICTS[r.verdict].word;
-  return { title, description: cardAlt(r), robots: { index: false, follow: false } };
+  return { title: r.preview ? `Preview: ${title}` : title, description: cardAlt(r), robots: { index: false, follow: false } };
 }
 
 export default async function CardPage(props: PageProps<"/c/[slug]">) {

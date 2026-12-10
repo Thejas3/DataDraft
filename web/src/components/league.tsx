@@ -116,6 +116,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="wrap">Projections last updated {when(status.as_of)}.</div>
         </div>
       )}
+      {league?.preview && (
+        <div className="banner" role="status">
+          <div className="wrap">{league.preview}</div>
+        </div>
+      )}
       <main id="main">
         <div className="wrap">
           {error && (

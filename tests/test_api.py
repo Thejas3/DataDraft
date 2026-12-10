@@ -326,5 +326,27 @@ def test_caveats_follow_the_fixed_severity_order():
              "Data is stale: projections are from 2026-10-27T08:00Z, over 30 h ago.",
              "Rosters as of 2026-10-29T08:00Z: Sleeper didn't respond."]
     res = SimpleNamespace(ruling=SimpleNamespace(notes=notes, delta=None),
-                          snapshot=None, matrix={})
+                          snapshot=SimpleNamespace(preview=""), matrix={})
     assert [c["kind"] for c in caveats(res)] == ["stale_rosters", "stale_build", "depth"]
+
+
+def test_preview_is_labeled_everywhere_a_ruling_is_shown(world, monkeypatch):
+    from datadraft import bot
+
+    raw = dict(world["raw"])
+    raw["league"] = dict(raw["league"], season=str(int(raw["season"]) + 1))
+    world["raw"] = raw
+    monkeypatch.setenv("DATADRAFT_PREVIEW_LEAGUES", "fixture")
+    t = logged_in(world, court_client=FakeClient([GOOD]))
+    label = t.get("/api/leagues/fixture").json()["preview"]
+    assert label.startswith("Preview: this league plays in")
+    r = t.post("/api/leagues/fixture/rulings", json=trade_body(raw)).json()
+    assert r["trade"] and r["preview"] == r["caveat"] == label
+    t.post(f"/api/rulings/{r['slug']}/court")
+    assert t.get("/api/leagues/fixture/receipts").json()["grades"] == []
+    assert t.get("/api/leagues/fixture/odds").json()["preview"] == label
+    t.cookies.clear()
+    assert t.get(f"/api/public/rulings/{r['slug']}").json()["preview"] == label
+    fields = bot.ruling(r, None)["embeds"][0]["fields"]
+    assert fields[0] == {"name": "Preview", "value": label}
+    assert "Caveat" not in [f["name"] for f in fields]

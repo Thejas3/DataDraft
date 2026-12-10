@@ -282,3 +282,60 @@ def test_a_next_season_league_is_skipped_without_blocking_the_others(pg, recorde
     rep = run(["next", "fixture"])
     assert current(pg) == rep.build_id
     assert list(rep.guard) == ["fixture"] and list(rep.skipped) == ["next"]
+
+
+def next_season(client):
+    """The fixture league as Sleeper lists it before its season: next year, deadline passed."""
+    league = client.routes["/v1/league/fixture"]
+    league["season"] = str(int(league["season"]) + 1)
+    league["settings"]["trade_deadline"] = 1
+    return league["season"]
+
+
+def test_preview_league_runs_on_this_seasons_data_and_is_never_ledgered(
+        pg, recorded_raw, monkeypatch):
+    client, _ = build(pg, recorded_raw)
+    want = evaluate({"type": "trade", "text": TRADE}, "", use_court=False, freeze=False,
+                    snapshot=build_snapshot(client, "fixture")).ruling
+    own = next_season(client)
+    monkeypatch.setenv("DATADRAFT_PREVIEW_LEAGUES", "fixture")
+    client.now.t += 60
+    rep = run_daily(pg, client, ["fixture"], nflverse=fake_nflverse, history=fake_history,
+                    now=client.now)
+    assert list(rep.guard) == ["fixture"] and not rep.skipped
+
+    snap = build_snapshot(client, "fixture")
+    assert snap.season == recorded_raw["season"] and f"plays in {own}" in snap.preview
+    res = evaluate({"type": "trade", "text": TRADE}, snap.snapshot_id, snapshot=snap,
+                   use_court=False)
+    assert (res.ruling.verdict, res.ruling.delta.me.delta) == (want.verdict, want.delta.me.delta)
+    assert res.ledger_key == ""
+    assert pg.execute("select count(*) from ledger").fetchone()[0] == 0
+
+    again = load_snapshot(snap.snapshot_id)  # the saved copy is the same league
+    assert again.league == snap.league and again.preview == snap.preview
+
+
+def test_preview_start_sit_projects_the_whole_lineup(pg, recorded_raw, monkeypatch):
+    client, _ = build(pg, recorded_raw)
+    late = DAY + 30 * 86400  # every game this week has kicked off
+    act = {"type": "startsit", "roster_id": 1, "now": late}
+    snap = build_snapshot(client, "fixture")
+    for g in snap.schedule:
+        g["status"] = "complete"
+    assert any(s.locked for s in evaluate(act, "", snapshot=snap).startsit.slots)
+    next_season(client)
+    monkeypatch.setenv("DATADRAFT_PREVIEW_LEAGUES", "fixture")
+    snap = build_snapshot(client, "fixture")
+    for g in snap.schedule:
+        g["status"] = "complete"
+    res = evaluate(act, "", snapshot=snap)
+    assert not res.error and not any(s.locked for s in res.startsit.slots)
+
+
+def test_preview_setting_does_nothing_once_the_season_arrives(pg, recorded_raw, monkeypatch):
+    client, _ = build(pg, recorded_raw)
+    plain = build_snapshot(client, "fixture")
+    monkeypatch.setenv("DATADRAFT_PREVIEW_LEAGUES", "fixture")
+    snap = build_snapshot(client, "fixture")
+    assert snap.preview == "" and snap.league == plain.league

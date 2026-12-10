@@ -249,7 +249,10 @@ class StartSit:
 
 def is_locked(snap, pid: str, now: float, kickoffs: dict) -> bool:
     """A player is locked once his game this week has kicked off: from the nflverse
-    kickoff time when known, else Sleeper's game status."""
+    kickoff time when known, else Sleeper's game status. A preview league has no actual
+    points for this season, so nobody locks and the whole lineup is projected."""
+    if snap.preview:
+        return False
     g = _game(snap, pid, snap.current_week)
     if g is None:
         return False

@@ -42,6 +42,7 @@ export type Ruling = {
   caveat: string | null;
   caveats: Caveat[];
   paused: string | null;
+  preview?: string | null; // set when a next-season league runs on this season's data
   as_of: { build: string; rosters: string };
   week: number;
   attribution: string;
@@ -68,6 +69,7 @@ export type League = {
   week: number;
   teams: Team[];
   rulings_saved: number;
+  preview: string | null;
   as_of: { build: string; rosters: string };
   warnings: string[];
 };

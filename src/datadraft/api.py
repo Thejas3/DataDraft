@@ -118,14 +118,14 @@ def _trade(snap, d) -> dict:
 
 
 # D28: one line under the verdict shows the most severe caveat, in this fixed order.
-CAVEAT_ORDER = (("rosters as of", "stale_rosters"), ("data is stale", "stale_build"),
+CAVEAT_ORDER = (("preview:", "preview"), ("rosters as of", "stale_rosters"), ("data is stale", "stale_build"),
                 ("approx. scoring", "approx_scoring"), ("depth-as-insurance", "depth"),
                 ("injury designation", "designation"))
 
 
 def caveats(result) -> list[dict]:
     r, snap, matrix = result.ruling, result.snapshot, result.matrix
-    notes = list(r.notes)
+    notes = ([snap.preview] if snap.preview else []) + list(r.notes)
     if r.delta:
         pids = r.delta.trade.give + r.delta.trade.get
         cells = [matrix.get(w, {}).get(p) for w in r.delta.weeks for p in pids]
@@ -160,7 +160,8 @@ def ruling_body(result) -> dict:
             "copy_dm": dm, "caveat": cav[0]["text"] if cav else None, "caveats": cav,
             "paused": result.error or None, "snapshot_id": snap.snapshot_id,
             "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of},
-            "week": snap.current_week, "attribution": ATTRIBUTION}
+            "week": snap.current_week, "preview": snap.preview or None,
+            "attribution": ATTRIBUTION}
 
 
 def court_body(result) -> dict:
@@ -175,7 +176,8 @@ def court_body(result) -> dict:
     return {**sections, "notice": c.notice or None}
 
 
-PUBLIC_KEYS = ("verdict", "reason", "trade", "counter", "as_of", "week", "attribution")
+PUBLIC_KEYS = ("verdict", "reason", "trade", "counter", "as_of", "week", "preview",
+               "attribution")
 
 
 # --- the app ---------------------------------------------------------------------------
@@ -284,7 +286,7 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
                 "sport": snap.sport,
                 "week": snap.current_week, "teams": teams, "rulings_saved": n,
                 "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of},
-                "warnings": list(snap.warnings)}
+                "preview": snap.preview or None, "warnings": list(snap.warnings)}
 
     # -- trade court --
     @app.post("/api/leagues/{league_id}/rulings")
@@ -418,7 +420,7 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
                                verdict="ACCEPT" if i.delta.me.delta >= BAND else "TOSS-UP",
                                uneven=len(i.trade.give) != len(i.trade.get))
                           for i in f.picks],
-                "notes": res.notes,
+                "notes": res.notes, "preview": snap.preview or None,
                 "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of}}
 
     def _team_odds(snap, t) -> dict:
@@ -439,7 +441,7 @@ def create_app(settings: Settings, *, client_factory=None, court_client=None,
         return {"weeks": list(o.weeks), "sims": o.sims, "playoff_teams": o.playoff_teams,
                 "teams": sorted((_team_odds(snap, t) for t in o.teams.values()),
                                 key=lambda t: (-t["playoff"], -t["mean_wins"], t["roster_id"])),
-                "notes": o.notes + res.notes,
+                "notes": o.notes + res.notes, "preview": snap.preview or None,
                 "as_of": {"build": snap.build_as_of, "rosters": snap.league_as_of}}
 
     @app.post("/api/rulings/{slug}/odds")

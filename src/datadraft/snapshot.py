@@ -57,6 +57,13 @@ class Snapshot:
         return self.league.get("sport") or "nfl"
 
     @property
+    def preview(self) -> str:
+        """The label every preview result carries; empty for a league playing now."""
+        own = self.league.get("preview_season")
+        return (f"Preview: this league plays in {own}. These numbers use {self.season} players "
+                "and projections, ignore the trade deadline and aren't graded.") if own else ""
+
+    @property
     def scoring(self) -> dict:
         return self.league.get("scoring_settings", {})
 

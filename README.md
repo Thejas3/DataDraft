@@ -108,6 +108,20 @@ current if a day fails. The last 14 builds are kept. Projections older than 30 h
 stale notice. `.github/workflows/daily.yml` runs the pipeline on a schedule; it needs
 the `DATABASE_URL` and `DATADRAFT_LEAGUES` repo secrets.
 
+### Previewing a next-season league
+
+Sleeper opens next season's leagues while this one is still being played, and the daily
+build skips them. To try a drafted one early, name it:
+
+```
+export DATADRAFT_PREVIEW_LEAGUES=<league_id>  # comma-separated; also list it in DATADRAFT_LEAGUES
+datadraft pipeline
+```
+
+The league then runs on this season's players and projections, with its trade deadline
+ignored. Every result says it is a preview, and preview rulings are never graded. The
+setting stops having any effect once Sleeper reaches the league's own season.
+
 ## HTTP API
 
 ```

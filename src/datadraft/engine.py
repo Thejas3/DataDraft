@@ -160,7 +160,8 @@ def copy_dm(snap: Snapshot, c) -> str:
     names = lambda ps: ", ".join(player_name(snap.players, p) for p in ps)  # noqa: E731
     return (f"Would you do {names(c.trade.give)} for {names(c.trade.get)}? "
             f"By my projections it's about {c.them.delta:+.1f} pts/wk for your lineup "
-            f"through the playoffs.")
+            f"through the playoffs."
+            + (f" (Preview on {snap.season} numbers.)" if snap.preview else ""))
 
 
 NFLVERSE_TO_SLEEPER_TEAM = {"LA": "LAR"}
@@ -380,7 +381,7 @@ def evaluate(action: dict, snapshot_id: str, *, snapshot: Snapshot | None = None
         result.court = court.argue(snap, matrix, ruling, client=court_client,
                                    budget_usd=court_budget_usd)
         result.evidence = court.bundle(snap, matrix, ruling)
-    if freeze:
+    if freeze and not snap.preview:  # the league never plays these weeks: nothing to grade
         result.ledger_key = ledger.freeze(action, snapshot_id, snap.league.get("league_id", ""),
                                           ruling, snap)
     return result

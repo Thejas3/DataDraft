@@ -45,6 +45,8 @@ export function RulingView({ ruling, court, courtError, onCopy, onShare, publicV
 
       <div className={`band ${verdictClass(r.verdict)}`}>
         <Stamp verdict={r.verdict} />
+        {/* Signed in, the caveat line below and the app banner already say it. */}
+        {publicView && r.preview && <p className="notice n-warn" style={{ marginTop: 24 }}>{r.preview}</p>}
         {r.paused && <p className="notice n-warn" style={{ marginTop: 24 }}>{r.paused}</p>}
         {terminal ? (
           <p className="notice n-info" style={{ marginTop: 24 }}>{r.reason}</p>

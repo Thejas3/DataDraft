@@ -22,6 +22,12 @@ def data_dir() -> Path:
     return Path(os.environ.get("DATADRAFT_HOME", Path.home() / ".datadraft"))
 
 
+def preview_leagues() -> set:
+    """Leagues to preview on this season's data before their own season starts."""
+    return {x.strip() for x in os.environ.get("DATADRAFT_PREVIEW_LEAGUES", "").split(",")
+            if x.strip()}
+
+
 class FetchError(Exception):
     pass
 
@@ -121,7 +127,23 @@ class SleeperClient:
         return self._get(f"/v1/user/{user_id}/leagues/{sport}/{season}", max_age=3600)
 
     def league(self, league_id: str) -> Fetched:
-        return self._get(f"/v1/league/{league_id}", max_age=self.league_max_age)
+        got = self._get(f"/v1/league/{league_id}", max_age=self.league_max_age)
+        return self._preview(league_id, got) if league_id in preview_leagues() else got
+
+    def _preview(self, league_id: str, got: Fetched) -> Fetched:
+        """A next-season NFL league as if it played this season, with no trade deadline.
+        Stored as its own payload, so a saved snapshot reloads the same league. Once
+        Sleeper reaches the league's season this returns the league unchanged."""
+        if not got.data or (got.data.get("sport") or "nfl") != "nfl":
+            return got
+        current, own = str(self.state().data.get("season")), str(got.data.get("season"))
+        if not (current.isdigit() and own.isdigit() and int(own) > int(current)):
+            return got
+        data = {**got.data, "season": current, "preview_season": own,
+                "settings": {**(got.data.get("settings") or {}), "trade_deadline": 0}}
+        sha = self.store.put(f"preview:/v1/league/{league_id}",
+                             json.dumps(data, sort_keys=True).encode(), got.fetched_at)
+        return Fetched(data, sha, got.fetched_at, got.stale)
 
     def rosters(self, league_id: str) -> Fetched:
         return self._get(f"/v1/league/{league_id}/rosters", max_age=self.league_max_age)

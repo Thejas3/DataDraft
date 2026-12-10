@@ -48,8 +48,9 @@ export function VerdictIcon({ verdict, size, color }: { verdict: Ruling["verdict
 export function cardAlt(r: Ruling): string {
   const t = r.trade;
   const v = VERDICTS[r.verdict].word;
-  return t ? `Ruling: ${v}. ${names(t.give)} for ${names(t.get)}. ${signed(t.me.delta, "points per week")} for you, ${signed(t.them.delta)} for them.`
-    : `Ruling: ${v}.`;
+  const label = r.preview ? "Preview ruling" : "Ruling";
+  return t ? `${label}: ${v}. ${names(t.give)} for ${names(t.get)}. ${signed(t.me.delta, "points per week")} for you, ${signed(t.them.delta)} for them.`
+    : `${label}: ${v}.`;
 }
 
 export function Card({ r, wide = false }: { r: Ruling; wide?: boolean }) {
@@ -63,8 +64,9 @@ export function Card({ r, wide = false }: { r: Ruling; wide?: boolean }) {
     <div style={{ width: "100%", height: "100%", display: "flex", background: NAVY, color: PAPER, padding: 30 * s, fontFamily: "Body" }}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", border: `2px solid ${GOLD}`, borderRadius: 6, padding: `${56 * s}px ${64 * s}px ${40 * s}px` }}>
         <div style={{ fontFamily: "Display", fontWeight: 700, fontSize: 30 * s, letterSpacing: 4, color: GOLD }}>
-          {`OFFICIAL RULING · WEEK ${r.week}`}
+          {r.preview ? `PREVIEW · WEEK ${r.week}` : `OFFICIAL RULING · WEEK ${r.week}`}
         </div>
+        {r.preview && <div style={{ display: "flex", marginTop: 12 * s, fontSize: 24 * s, color: MUTED }}>{r.preview}</div>}
         {t && (
           <div style={{ display: "flex", flexDirection: "column", marginTop: 28 * s, fontSize: 40 * s, fontWeight: 600, lineHeight: 1.25 }}>
             <span>{`${names(t.give)} → ${names(t.get)}`}</span>

@@ -190,6 +190,11 @@ def render_startsit(result) -> str:
     return "\n".join(out) + "\n"
 
 
+def _print_preview(snap) -> None:
+    if snap.preview:
+        print(f"> {snap.preview}\n")
+
+
 def _roster_cmd(args, kind: str) -> int:
     import time as _time
 
@@ -205,6 +210,7 @@ def _roster_cmd(args, kind: str) -> int:
     if not snap.league:
         print(f"No Sleeper league with id {args.league_id}.", file=sys.stderr)
         return 1
+    _print_preview(snap)
     rid = find_roster(snap, client, args.team)
     if rid is None:
         teams = ", ".join(f"{r['roster_id']} {team_name(snap, int(r['roster_id']))}"
@@ -306,6 +312,7 @@ def cmd_odds(args) -> int:
     except NoBuild as e:
         print(f"No projections to work from: {e}.", file=sys.stderr)
         return 2
+    _print_preview(snap)
     if args.trade:
         result = evaluate({"type": "trade-odds", "text": args.trade, "schedule": sched},
                           snap.snapshot_id, snapshot=snap)
@@ -359,6 +366,7 @@ def cmd_trade(args) -> int:
     if not snap.league:
         print(f"No Sleeper league with id {args.league_id}.", file=sys.stderr)
         return 1
+    _print_preview(snap)
     result = evaluate({"type": "trade", "text": args.trade}, snap.snapshot_id, snapshot=snap,
                       band=args.band, use_court=not args.no_court)
     print(render(result))
